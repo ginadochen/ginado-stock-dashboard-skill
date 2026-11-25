@@ -642,7 +642,8 @@ def build_page(root: Path, code: str, name: str, info: dict, earnings: dict,
                  f'失效观察：{esc(b.get("invalidation", "—"))}</div>')
     elif b.get("role") == "holding":
         h.append('<div class="notice"><b>持仓标的</b>　走补仓三档与摊薄计算器，'
-                 '受分母锁定、整手、集中度红线与资金上限约束；摊薄只改账面成本，不改善盈利能力。</div>')
+                 '受分母（当前总资产）、整手、逐票上限与资金上限约束；'
+                 '摊薄只改账面成本，不改善盈利能力。</div>')
     else:
         h.append('<div class="notice"><b>不给买入区间</b>　'
                  + esc(b.get("note", "仅观察：无正 PE / 上市不足一年，算合理区间是虚假精确感"))

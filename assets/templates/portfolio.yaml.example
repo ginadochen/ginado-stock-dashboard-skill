@@ -20,12 +20,23 @@ holdings:
 {{HOLDINGS_BLOCK}}
 
 concentration_limit:
+  scheme: B
+  scheme_note: 单票占总资产上限；上限金额、剩余空间、可补股数全部由脚本派生，禁止写死
+  denominator_mode: rolling_with_rebase
   denominator: {{DENOMINATOR}}
-  denominator_note: 分母固定，不因股价下跌或入金自动放开加仓空间
+  denominator_rebase_on:
+    - 入金或出金导致总资产变动达到 5%
+    - 每月首个交易日
+  denominator_note: |-
+    分母 = 当前总资产，只在入金/出金达 5% 或每月首个交易日重置。
+    刻意不因股价下跌而下调：市值缩水时分母不跟着缩，占比才不会自动腾出补仓空间。
   max_ratio: {{CONCENTRATION_LIMIT}}
-  max_add_shares: {{MAX_ADD_SHARES}}
-  passive_breach_rule: 股价上涨导致占比自然越线时只标红并停止提示补仓，不提示减仓
-  anti_martingale_rule: 分母固定，不因浮亏自动放开补仓空间
+  caps:
+{{CAPS_BLOCK}}
+  exemptions:
+{{EXEMPTIONS_BLOCK}}
+  passive_breach_rule: 被动越线只标红并停止提示补仓，不提示减仓
+  anti_martingale_rule: 分母不因浮亏、不因股价下跌下调
 
 add_capital:
   limit: {{ADD_CAPITAL_LIMIT}}

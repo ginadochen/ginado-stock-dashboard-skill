@@ -94,7 +94,6 @@ DEMO_ACCOUNT = {
     "fx_rate": 0.85,
     "display_currency": "CNY",
     "concentration_limit": 0.50,
-    "max_add_shares": 400,
     "add_capital_limit": 100000,
     "review_threshold": 20.0,
     "safety_factor": 0.30,
@@ -173,6 +172,25 @@ def build_bands_block(as_of: str) -> str:
     return "\n".join(lines)
 
 
+def build_caps_block() -> str:
+    """每票上限。demo 只有一只持仓，逐票写与 max_ratio 相同（由 CAPS 派生，不写死金额）。"""
+    ratio = DEMO_ACCOUNT["concentration_limit"]
+    return "\n".join(f"    {h['code']}: {ratio}" for h in DEMO_HOLDINGS)
+
+
+def build_exemptions_block(mode: str) -> str:
+    """临时豁免示例。必须带 expires_at —— 没有到期日的豁免等于永久放开上限。"""
+    if mode != "demo":
+        return "    []   # 逐条写 code / expires_at / max_ratio_override / add_quota_shares"
+    return ("    - code: hk00388\n"
+            "      waived_at: 2026-01-05\n"
+            "      expires_at: 2026-03-31\n"
+            "      max_ratio_override: 0.60\n"
+            "      # add_quota_shares 可选：本账户可补股数上限；不填则看板显示「—」\n"
+            "      reason_type: 产品判断（演示）\n"
+            "      reason: 虚构的临时豁免，到期自动退回原上限\n")
+
+
 def build_peers_block() -> str:
     lines = []
     for code, peers in DEMO_PEERS.items():
@@ -206,7 +224,6 @@ def demo_values(root: Path) -> dict:
         "FX_SOURCE": "demo-fixture (fictional)",
         "DENOMINATOR": DEMO_ACCOUNT["total_assets"],
         "CONCENTRATION_LIMIT": DEMO_ACCOUNT["concentration_limit"],
-        "MAX_ADD_SHARES": DEMO_ACCOUNT["max_add_shares"],
         "ADD_CAPITAL_LIMIT": DEMO_ACCOUNT["add_capital_limit"],
         "REVIEW_THRESHOLD": DEMO_ACCOUNT["review_threshold"],
         "SAFETY_FACTOR": DEMO_ACCOUNT["safety_factor"],
@@ -221,6 +238,8 @@ def demo_values(root: Path) -> dict:
         "HOLDINGS_BLOCK": build_holdings_block(),
         "BANDS_BLOCK": build_bands_block(DEMO_DATE),
         "PEERS_BLOCK": build_peers_block(),
+        "CAPS_BLOCK": build_caps_block(),
+        "EXEMPTIONS_BLOCK": build_exemptions_block("demo"),
     }
 
 
@@ -242,6 +261,8 @@ def live_values(root: Path) -> dict:
         "HOLDINGS_BLOCK": "  # 待用户填写（live 模式不预置任何持仓）",
         "BANDS_BLOCK": "  # 待用户填写（live 模式不预置任何区间）",
         "PEERS_BLOCK": "  # 待用户填写（live 模式不预置任何同业）",
+        "CAPS_BLOCK": "    # 待用户填写（逐票上限，例如 sh600000: 0.20）",
+        "EXEMPTIONS_BLOCK": "    []   # 临时豁免：code / expires_at / max_ratio_override / add_quota_shares",
     })
     return v
 

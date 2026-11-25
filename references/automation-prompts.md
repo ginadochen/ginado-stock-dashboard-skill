@@ -12,10 +12,9 @@
 | `$HOLDING` | 持仓标的代码 | `config/portfolio.yaml` |
 | `$NOTIFY_CHANNEL` | 通知通道 | `config/alert-rules.yaml` |
 | `$NOTIFY_TARGET` | 收件人 | 用户指定，默认当前授权人 |
-| `$CONCENTRATION_LIMIT` | 单一标的占比上限 | `config/portfolio.yaml` |
+| `$CONCENTRATION_LIMIT` | 单票占总资产上限（逐票不同时见 `caps`） | `config/portfolio.yaml` |
 | `$ADD_CAPITAL_LIMIT` | 加仓资金上限 | `config/portfolio.yaml` |
-| `$DENOMINATOR` | 集中度分母（锁定值） | `config/portfolio.yaml` |
-| `$MAX_ADD_SHARES` | 最大补仓股数 | `config/portfolio.yaml` |
+| `$DENOMINATOR` | 集中度分母 = 当前总资产（入出金达 5% 或每月首个交易日才重置） | `config/portfolio.yaml` |
 | `$LOT_SIZE` | 整手单位 | `config/portfolio.yaml` |
 | `$PEERS` | 同业清单路径 | `config/peers.yaml` |
 | `$CHECK_HOURS` | 检查整点列表 | `config/alert-rules.yaml` |
@@ -151,8 +150,10 @@
 5. 读 config/buy-bands.yaml 比对可接受价格带与加仓分档触发价。
    到价不等于买点：需收盘确认、无放量杀跌、非盘中插针、失效条件未触发。
    confidence=reference 标的触发时推送须附「参考级/低置信度、需人工确认」。
-   加仓受硬约束：分母锁定 $DENOMINATOR、占比 ≤ $CONCENTRATION_LIMIT、
-   最多补 $MAX_ADD_SHARES 股、$LOT_SIZE 股整手、资金上限 $ADD_CAPITAL_LIMIT；
+   加仓受硬约束：分母 = 当前总资产 $DENOMINATOR（只在入金/出金达 5% 或每月首个交易日
+   重置，不因股价下跌下调）、单票上限 ≤ $CONCENTRATION_LIMIT；
+   上限金额与可补股数由脚本按「分母 × 上限」派生（按现价与整手折算），不读手写金额；
+   $LOT_SIZE 股整手、资金上限 $ADD_CAPITAL_LIMIT；临时豁免须有 expires_at，过期自动回落；
    被动越线只标红停止提示补仓，不提示减仓；摊薄只改账面成本，
    看板要同时显示仓位变化。
 6. 读 state/dedupe.json 去重，同一档位只推一次，先读后写。
@@ -230,8 +231,9 @@ MCP 调用串行、控制并发；所有产出写 $ROOT 绝对路径。
    标的、参考价与时点、「集合竞价参考价，非成交价，开盘后需复核」、档位与触发价、
    确认条件、区间文件路径。无触发不推送，也**不发「今日无触发」汇总**（那是收盘的事）。
    加仓相关推送附一句「先写 config/journal.yaml 的买入理由与失效条件」。
-8. 加仓约束同模板 B：分母锁定 $DENOMINATOR、占比 ≤ $CONCENTRATION_LIMIT、
-   最多补 $MAX_ADD_SHARES 股、$LOT_SIZE 股整手；被动越线只标红停提示，不提示减仓。
+8. 加仓约束同模板 B：分母 = 当前总资产 $DENOMINATOR、单票上限 ≤ $CONCENTRATION_LIMIT；
+   上限金额与可补股数由脚本按「分母 × 上限 × 整手」派生，不读手写金额；$LOT_SIZE 股整手；
+   临时豁免须有 expires_at；被动越线只标红停提示，不提示减仓。
 9. 所有推送末尾附免责声明（disclaimer.md）。
 
 约束：不要写平台原生提醒（未获单独授权）；MCP 调用串行；所有产出写 $ROOT 绝对路径。

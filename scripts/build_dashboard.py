@@ -290,7 +290,7 @@ JS = r"""
       ['回本所需涨幅', (breakEven>0?'+':'')+breakEven.toFixed(2)+'%'],
       ['本次新增投入', spend.toLocaleString(undefined,{maximumFractionDigits:0})+' '+c.display],
       ['补仓后市值', newValue.toLocaleString(undefined,{maximumFractionDigits:0})+' '+c.display],
-      ['占总资产(分母锁定)', ratio.toFixed(1)+'%']
+      ['占总资产', ratio.toFixed(1)+'%']
     ];
     var html='';
     for(var i=0;i<rows.length;i++) html+='<div class="row"><span>'+rows[i][0]+'</span><b>'+rows[i][1]+'</b></div>';
@@ -298,7 +298,7 @@ JS = r"""
     if(n%lot!==0) problems.push('不是 '+lot+' 股整手');
     if(n>c.maxAdd) problems.push('超过最大补仓 '+c.maxAdd+' 股');
     if(spend>c.capital) problems.push('超过资金上限');
-    if(ratio>c.limit*100) problems.push('超过集中度红线 '+(c.limit*100).toFixed(0)+'%');
+    if(ratio>c.limit*100) problems.push('超过单票上限 '+(c.limit*100).toFixed(0)+'%');
     if(problems.length) html+='<div class="notice bad"><b>护栏触发</b>　'+problems.join('；')+'。不再提示买点。</div>';
     else if(n>0) html+='<div class="notice">摊薄只改变账面成本，不改善盈利能力，只放大暴露。先写买入理由与失效条件，再看数字。</div>';
     out.innerHTML=html;
@@ -633,6 +633,59 @@ def build(root: Path) -> str:
     day_pnl = snap["nav"].get("day_pnl_cny", 0)
     fx_rate = fx.get("rate", 1)
 
+    # ---------- 集中度（方案 B：分母 = 当前总资产，逐票上限，金额全部派生） ----------
+    # 上限金额 / 剩余空间 / 可补股数一律实时算，不读配置里写死的数字——旧口径把金额
+    # 固化在 portfolio.yaml，分母一重置就变成死值，且与持仓实际占比脱节。
+    _max_ratio = float(conc.get("max_ratio") or 0.2)
+    _denom = float(conc.get("denominator") or total or 0)
+    _caps = {str(k): float(v) for k, v in as_dict(conc.get("caps")).items()}
+    # 豁免必须带 expires_at：过期即回落到 caps，避免「临时放开」静默变成永久放开。
+    # 只覆盖上限，不改分母、不动 anti-martingale。
+    _exempt_active, _exempt_expired = {}, {}
+    for _e in as_list(conc.get("exemptions")):
+        if not isinstance(_e, dict) or not _e.get("code"):
+            continue
+        _ec = str(_e["code"])
+        _exp = str(_e.get("expires_at") or "")
+        if _exp and _exp < snap_date:
+            _exempt_expired[_ec] = _e
+            continue
+        if _e.get("max_ratio_override") not in (None, ""):
+            _caps[_ec] = float(_e["max_ratio_override"])
+        _exempt_active[_ec] = _e
+
+    def _days_left(iso):
+        try:
+            return (date.fromisoformat(str(iso)) - date.fromisoformat(snap_date)).days
+        except (ValueError, TypeError):
+            return None
+
+    def _mkt_value(hd) -> float:
+        """持仓市值（展示币种）。只有非展示币种才乘汇率——否则本币持仓会被多乘一次。"""
+        hq = as_dict(q.get(str(hd.get("code", ""))))
+        px = hq.get("price", hd.get("last_price", 0)) or 0
+        rate = fx_rate if str(hd.get("trade_currency", display_ccy)) != display_ccy else 1.0
+        return float(hd.get("shares", 0) or 0) * float(px) * float(rate)
+
+    cap_rows = []
+    for _h in holds:
+        _hc = str(_h.get("code"))
+        _c = _caps.get(_hc, _max_ratio)
+        _cv = _denom * _c
+        _mv = _mkt_value(_h)
+        _ex = _exempt_active.get(_hc) or {}
+        cap_rows.append({
+            "code": _hc, "name": str(_h.get("name") or _hc),
+            "mv": _mv, "cap_ratio": _c, "cap_value": _cv,
+            "use": (_mv / _cv) if _cv else 0.0,
+            "over": _mv > _cv,
+            "headroom": max(0.0, _cv - _mv),
+            "exempt": bool(_ex),
+            "exempt_until": _ex.get("expires_at"),
+            "exempt_quota": _ex.get("add_quota_shares"),
+            "exempt_days": _days_left(_ex.get("expires_at")) if _ex else None,
+        })
+
     # Demo marker is a hard requirement for the "演示数据" banner.
     demo_marker = (P["config"] / "demo-marker.json").exists()
 
@@ -707,19 +760,29 @@ def build(root: Path) -> str:
 
     # ---------- holdings + averaging-down calculator ----------
     h.append('<section class="card"><div class="card-head"><h2>持仓与补仓摊薄</h2>'
-             '<span class="hint">护栏：分母锁定 / 整手 / 集中度红线 / 资金上限</span></div>')
+             '<span class="hint">护栏：分母=总资产 / 整手 / 逐票上限 / 资金上限</span></div>')
     calc_data = {}
     if holds:
         hd = as_dict(holds[0])
         code = str(hd.get("code", ""))
         qq = as_dict(q.get(code))
-        price = qq.get("price", hd.get("last_price", 0))
+        price = float(qq.get("price", hd.get("last_price", 0)) or 0)
         cost = hd.get("cost", price)
         shares = hd.get("shares", 0)
-        lot = hd.get("lot_size", 100)
-        ccy = str(hd.get("trade_currency", "CNY"))
-        mv = shares * price * fx_rate
-        ratio = mv / float(total) * 100 if total else 0
+        lot = int(hd.get("lot_size", 100) or 100)
+        ccy = str(hd.get("trade_currency", display_ccy))
+        _rate = fx_rate if ccy != display_ccy else 1.0
+        mv = shares * price * _rate
+        _row = next((r for r in cap_rows if r["code"] == code), None) or {
+            "cap_ratio": _max_ratio, "cap_value": _denom * _max_ratio,
+            "headroom": max(0.0, _denom * _max_ratio - mv), "over": False,
+            "exempt": False, "exempt_until": None, "exempt_quota": None,
+            "exempt_days": None,
+        }
+        _cap_ratio = float(_row["cap_ratio"])
+        ratio = mv / _denom * 100 if _denom else 0
+        _px_cny = price * _rate
+        _max_add = (int(_row["headroom"] // (_px_cny * lot)) * lot) if _px_cny > 0 else 0
         pnl_pct = (price / float(cost) - 1) * 100 if cost else 0
         be = (float(cost) / float(price) - 1) * 100 if price else 0
         h.append('<div class="pos-grid">')
@@ -731,16 +794,36 @@ def build(root: Path) -> str:
         ]:
             h.append(f'<div class="pos-cell"><div class="k">{k}</div><div class="v">{v}</div></div>')
         h.append('</div>')
+        # 豁免与越线必须写清到期日与后果：不给倒计时的豁免 = 静默永久放开上限。
+        _extra = ''
+        if _row["exempt"]:
+            _dd = (f'剩 {_row["exempt_days"]} 天' if _row["exempt_days"] is not None
+                   else '到期日无法解析')
+            _quota_txt = (f'，额度 {_row["exempt_quota"]} 股'
+                          if _row["exempt_quota"] not in (None, "") else '')
+            _extra += (f'<br><b style="color:var(--warn)">豁免中：上限临时 '
+                       f'{num(_cap_ratio * 100, 0, "%")}，到期 '
+                       f'{esc(str(_row["exempt_until"] or "—"))}（{esc(_dd)}）{_quota_txt}</b>'
+                       '——到期自动退回原上限并恢复「禁止加仓」，不另行通知。')
+        if _row["over"]:
+            _extra += ('<br><b style="color:var(--bad)">已越线</b>：被动越线只标红停推补仓，'
+                       '<b>不提示减仓</b>。')
         h.append(f'<div class="notice"><b>浮亏 {num(pnl_pct, 2, "%")}</b>　'
-                 f'回到成本价需要 <b>+{num(be, 2, "%")}</b>；当前占总资产 <b>{num(ratio, 1, "%")}</b>'
-                 f'（红线 {num(float(conc.get("max_ratio", 0)) * 100, 0, "%")}）。'
-                 f'<a class="detail-link" href="stocks/{esc(code)}.html">财报详情 →</a></div>')
+                 f'回到成本价需要 <b>+{num(be, 2, "%")}</b>；当前占总资产 '
+                 f'<b>{num(ratio, 1, "%")}</b>（上限 {num(_cap_ratio * 100, 0, "%")}）。'
+                 + _extra
+                 + f'<a class="detail-link" href="stocks/{esc(code)}.html">财报详情 →</a></div>')
+        h.append(f'<div class="src" style="margin-top:6px">派生上限 '
+                 f'{num(_row["cap_value"], 2)} {esc(display_ccy)} · 剩余空间 '
+                 f'{num(_row["headroom"], 2)} · 按现价整手可补 <b>{num(_max_add, 0)} 股</b>'
+                 f'（分母 {num(_denom, 2)} × 上限 {num(_cap_ratio * 100, 0, "%")}，'
+                 '金额与股数由脚本派生，不接受手写值）</div>')
         calc_data = {
-            "shares": shares, "cost": cost, "price": price, "fx": fx_rate,
+            "shares": shares, "cost": cost, "price": price, "fx": _rate,
             "lot": lot, "ccy": ccy, "display": display_ccy,
-            "denominator": float(conc.get("denominator", total) or total),
-            "maxAdd": conc.get("max_add_shares", 0),
-            "limit": float(conc.get("max_ratio", 0.5)),
+            "denominator": _denom,
+            "maxAdd": _max_add,
+            "limit": _cap_ratio,
             "capital": float(addcap.get("limit", 0) or 0),
         }
     else:
@@ -758,7 +841,10 @@ def build(root: Path) -> str:
         h.append('<div class="privacy-note">本输入只在页面内存中计算，不写入浏览器存储、URL 或日志；关页即丢。</div>')
         h.append('</div><div class="calc-out" id="calc-out"></div></div>')
     h.append('<div class="notice" style="margin-top:12px"><b>护栏</b>　'
-             '分母固定，不因股价下跌、市值缩水自动放开补仓空间；被动越线只标红并停止提示补仓，不提示减仓。</div>')
+             f'分母 = 当前总资产 {num(_denom, 2)} {esc(display_ccy)}，只在入金/出金达 5% '
+             '或每月首个交易日重置，<b>不因股价下跌下调</b>——否则一跌就自动腾出补仓空间，'
+             '等于放开「越跌越补」。逐票上限见 caps，临时豁免必须带到期日、过期自动回落。'
+             '被动越线只标红并停止提示补仓，不提示减仓。</div>')
     h.append('</section>')
 
     # ---------- watchlist table ----------
