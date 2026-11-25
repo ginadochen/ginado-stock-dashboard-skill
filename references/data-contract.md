@@ -22,12 +22,13 @@
 { source, as_of, currency, calibration_source, conflict_policy,
   conflicts: [ {code, field, primary_value, calibration_value, reason} ],
   quotes: {
-    "<主代码>": { name, price, prev_close, chg_pct, chg_ytd,
+    "<主代码>": { name, price, prev_close, chg_pct, chg_ytd, volume_ratio,
                   pe_ttm, pb, dividend_yield, high_52w, low_52w,
                   lot_size, trade_currency, status, time }
   } }
 ```
 
+- `volume_ratio`（量比）用于「确认条件是否成立」的判定：跌超 3% 且量比 ≥1.5 视为放量杀跌，量比 <0.8 视为缩量。**取不到就留空或不写**，不要填 1.0——填了等于告诉下游「量能正常」，那是编出来的结论。缺该字段时页面不显示量能判断，只显示涨跌幅。
 - `conflict_policy` 固定 `keep_both_and_flag`。双源分歧时**两个值都保留**在 `conflicts`，看板标「双源分歧」，禁止静默取一。
 - 亏损股 PE 为负属正常，不要取绝对值。
 - **`as_of` 必须写清这是哪一档快照**，三种状态不能混：收盘档（含「收盘」/`16:00`）、

@@ -123,10 +123,18 @@ th.num,td.num{text-align:right}
 .pmap-row:last-child{border-bottom:0}
 .pmap-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:7px;flex-wrap:wrap}
 .pmap-name b{font-size:13px} .pmap-name .mono{font-size:11px;color:var(--text-3);margin-left:8px}
+.pmap-sub .st-ok{color:var(--accent)}
+.pmap-sub .st-warn{color:var(--warn)}
 .bar{position:relative;height:8px;border-radius:6px;background:var(--panel-2);overflow:visible}
 .bar .band{position:absolute;top:0;height:100%;background:rgba(63,194,139,.42);border-radius:6px}
 .bar .mark{position:absolute;top:-4px;width:3px;height:16px;border-radius:2px;background:var(--accent)}
 .bar .lbl{position:absolute;top:11px;font-size:10px;color:var(--text-3);font-family:var(--mono);transform:translateX(-50%)}
+/* 两端的刻度标签不能再居中偏移，否则一半跑到卡片外面被裁掉 */
+.bar .lbl.start{transform:none}
+.bar .lbl.end{transform:translateX(-100%)}
+/* 状态行要给刻度标签让出位置：标签是绝对定位（top:11px，字号 10px，占到约 21px），
+   不吃文档流，所以这里必须用 margin 让开一整行，否则两行文字会挤在一起 */
+.pmap-sub{font-size:11px;color:var(--text-2);margin:30px 0 10px;line-height:1.6}
 
 /* holdings + calculator */
 .pos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
@@ -422,6 +430,88 @@ def cash_cell(c):
 
 def badge(text, kind=""):
     return f'<span class="badge {kind}">{esc(text)}</span>'
+
+
+# ---------------------------------------------------------------------------
+# 到价 ≠ 买点：确认条件必须可计算，不能靠一句写死的形容词
+# 阈值写在这里而不是散在文案里，改口径时只改一处。
+# ---------------------------------------------------------------------------
+CONFIRM_DROP_PCT = -3.0    # 跌超 3% 且量能放大才算「放量杀跌」
+CONFIRM_VOL_RATIO = 1.5
+SHRINK_VOL_RATIO = 0.8     # 量比低于此值算缩量
+
+
+def confirm_flag(qq):
+    """按当日涨跌幅与量比，给出「确认条件是否成立」的可计算标记。
+
+    两个字段缺任一个就返回空串——不猜，也不用沉默暗示「已确认」。
+    返回空串的语义是「没有依据」，页面必须原样留白，不能补一句好话。
+    """
+    raw_chg = as_dict(qq).get("chg_pct")
+    raw_vr = as_dict(qq).get("volume_ratio")
+    try:
+        c = float(raw_chg)
+        v = float(raw_vr)
+    except (TypeError, ValueError):
+        return ""
+    if c <= CONFIRM_DROP_PCT and v >= CONFIRM_VOL_RATIO:
+        return f"今日 {c:+.2f}%、量比 {v:.2f} → 放量杀跌，确认条件不成立"
+    if v < SHRINK_VOL_RATIO:
+        return f"今日 {c:+.2f}%、量比 {v:.2f} → 缩量"
+    return f"今日 {c:+.2f}%、量比 {v:.2f}"
+
+
+def below_lower_note(px, band, qq):
+    """「已跌破下沿」的确认文案，尾句按当日量能实算。
+
+    这句话曾被写死成「当日量比显著放大、属放量下跌」，结果某天实为缩量时，
+    它和同一页按数据算出的标记互相打脸。跌破只代表更便宜，不代表买点；
+    但「为什么还不是买点」必须由当天数据回答，不能由模板回答。
+    """
+    flag = confirm_flag(qq)
+    if "放量杀跌" in flag:
+        tail = "<b>「无放量杀跌」这一确认条件不成立</b>，跌破不等于买点。"
+    elif "缩量" in flag:
+        tail = "缩量下跌、未见放量杀跌，但跌破只代表更便宜，不等于买点。"
+    else:
+        tail = "跌破只代表更便宜，不等于买点；仍需收盘确认与次日不快速收回。"
+    try:
+        gap = (float(band[0]) / float(px) - 1) * 100
+    except (TypeError, ValueError, ZeroDivisionError):
+        gap = None
+    head = "现价 <b>已跌破下沿</b>" + (f"约 {gap:.2f}%；" if gap is not None else "；")
+    if gap is not None and gap < 0.2:
+        # 贴边不能写成「跌破 0.0%」——那读起来像没跌
+        head = "现价 <b>刚跌破下沿</b>（贴边）；"
+    return head + (f"{esc(flag)}；" if flag else "") + tail
+
+
+def band_state(band, qq, price, is_close, is_preopen):
+    """价格轴的区间状态。四态互斥，且「在区间内」与「确认成立」必须分开说。
+
+    零成交时的参考价能画位置、不能判状态：写成「已在区间内」会让人以为到价了，
+    而实际一笔都没成交。
+    """
+    if not band:
+        return ""
+    if str(as_dict(qq).get("status") or "") == "reference_no_trade":
+        return "零成交 · 参考价不可判定"
+    lo, up = float(band[0]), float(band[1])
+    flag = confirm_flag(qq)
+    if lo <= price <= up:
+        if is_close:
+            if "放量杀跌" in flag:
+                return ('<b class="st-warn">已在区间内 · 放量杀跌待确认</b>'
+                        + (f'　{esc(flag)}' if flag else ''))
+            return ('<b class="st-ok">已在区间内 · 收盘确认</b>'
+                    + (f'　{esc(flag)}' if flag else ''))
+        if is_preopen:
+            return '<b>已在区间内 · 盘前参考价不可判定</b>（等收盘再判）'
+        return ('<b>已在区间内 · 待收盘确认</b>'
+                + (f'　{esc(flag)}' if flag else ''))
+    if price < lo:
+        return below_lower_note(price, band, qq)
+    return f'需再跌 {(1 - up / price) * 100:.1f}% 才进上沿'
 
 
 # ---------------------------------------------------------------------------
@@ -1296,9 +1386,15 @@ def build(root: Path) -> str:
             a, z = pct_of(band[0]), pct_of(band[1])
             h.append(f'<span class="band" style="left:{a:.1f}%;width:{max(0, z - a):.1f}%"></span>')
         h.append(f'<span class="mark" style="left:{pct_of(price):.1f}%"></span>')
-        h.append(f'<span class="lbl" style="left:0%">{num(lo, 0)}</span>')
-        h.append(f'<span class="lbl" style="left:100%">{num(hi, 0)}</span>')
-        h.append('</div></div>')
+        h.append(f'<span class="lbl start" style="left:0%">{num(lo, 0)}</span>')
+        h.append(f'<span class="lbl end" style="left:100%">{num(hi, 0)}</span>')
+        h.append('</div>')
+        # 位置条只表达位置，状态必须单独写一行：把「在里面」和「确认成立」
+        # 压在同一句里，读者会直接当成买点。
+        _st = band_state(band, qq, price, _is_close, _is_preopen)
+        if _st:
+            h.append(f'<div class="pmap-sub">{_st}</div>')
+        h.append('</div>')
     h.append('<div class="legend"><span><i style="background:var(--accent)"></i>现价</span>'
              '<span><i style="background:rgba(63,194,139,.6)"></i>可接受带</span>'
              '<span><i style="background:var(--panel-2);border:1px solid var(--border)"></i>52 周区间</span>'
@@ -1500,6 +1596,35 @@ def self_test() -> None:
     for k in ("pending", "watching", "confirmed", "partial", "refuted"):
         assert k in THESIS_STATUS
     assert "pending" in THESIS_STATUS and THESIS_STATUS["refuted"][0] == "已证伪"
+    # --- 确认判定：三条分支 + 缺字段不猜 ---
+    assert "放量杀跌" in confirm_flag({"chg_pct": -4.67, "volume_ratio": 1.62})
+    assert "缩量" in confirm_flag({"chg_pct": -1.23, "volume_ratio": 0.58})
+    assert confirm_flag({"chg_pct": -0.5, "volume_ratio": 1.05}) == "今日 -0.50%、量比 1.05"
+    assert confirm_flag({}) == "" and confirm_flag({"chg_pct": 1}) == ""
+    assert confirm_flag({"chg_pct": -5, "volume_ratio": None}) == ""
+    # 在区间内：放量杀跌 → 待确认；缩量 → 收盘确认。两者不得混成一句
+    _band = [9.14, 9.93]
+    _hot = band_state(_band, {"chg_pct": -4.67, "volume_ratio": 1.62}, 9.80, True, False)
+    _calm = band_state(_band, {"chg_pct": -1.23, "volume_ratio": 0.58}, 9.80, True, False)
+    assert "放量杀跌待确认" in _hot and "收盘确认" not in _hot.split("　")[0]
+    assert "已在区间内 · 收盘确认" in _calm
+    assert "盘前参考价不可判定" in band_state(_band, {}, 9.80, False, True)
+    assert "待收盘确认" in band_state(_band, {}, 9.80, False, False)
+    # 跌破下沿：尾句必须由当日量能派生，不能写死「放量」
+    _below = band_state(_band, {"chg_pct": 0.0, "volume_ratio": 0.58}, 9.00, True, False)
+    assert "跌破下沿" in _below
+    # 缩量分支说的是「未见放量杀跌」，不能落进「确认条件不成立」那条
+    assert "确认条件不成立" not in _below
+    assert "缩量下跌" in _below
+    # 量能中性时不给结论，也不许补一句「放量」
+    _neutral = band_state(_band, {"chg_pct": 0.0, "volume_ratio": 0.93}, 9.00, True, False)
+    assert "跌破下沿" in _neutral
+    assert "放量" not in _neutral and "缩量" not in _neutral
+    # 贴边不能写成「跌破 0.0%」
+    assert "刚跌破下沿" in band_state([9.81, 9.93], {}, 9.80, True, False)
+    assert band_state(None, {}, 9.80, True, False) == ""
+    assert "零成交" in band_state(_band, {"status": "reference_no_trade"}, 9.80, True, False)
+    assert "需再跌" in band_state(_band, {}, 10.50, True, False)
     print("build_dashboard.py self-test OK")
 
 

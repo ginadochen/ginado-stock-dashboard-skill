@@ -31,42 +31,47 @@ DEMO_DATE = "2026-01-05"  # fictional, fixed for reproducibility
 DEMO_CODES = [
     {"key": "icbc", "name": "示例银行", "primary": "sh601398", "calibration": "601398.SH",
      "market": "A", "trade_currency": "CNY", "role": "watch", "price": 6.20,
-     "prev_close": 6.15, "chg_pct": 0.81, "chg_ytd": 3.10,
+     "prev_close": 6.15, "chg_pct": 0.81, "chg_ytd": 3.10, "volume_ratio": 0.92,
      "pe_ttm": 6.10, "pb": 0.62, "dividend_yield": 5.20,
      "high_52w": 7.00, "low_52w": 5.00, "lot_size": 100,
      "band": [5.53, 6.01], "anchor": "股息率分位", "percentile": 22.0,
      "expensiveness": "偏低估", "confidence": "standard"},
+    # 唯一一只「现价落在区间内」的演示标的：锚定在更早一天的高位（10.60），
+    # 现价 9.80 已跌进 [9.14, 9.93]。锚必须早于快照且高于现价，否则上沿 =
+    # 基准价×(1−d) 永远低于现价，区间相关分支一条都不会渲染。
+    # 偏离 9.80/10.60−1 = −7.5%，仍在 ±10% 内，不触发换锚。
     {"key": "petro", "name": "示例能源", "primary": "sh601857", "calibration": "601857.SH",
      "market": "A", "trade_currency": "CNY", "role": "watch", "price": 9.80,
-     "prev_close": 9.92, "chg_pct": -1.21, "chg_ytd": 8.40,
+     "prev_close": 10.28, "chg_pct": -4.67, "chg_ytd": 8.40, "volume_ratio": 1.62,
      "pe_ttm": 9.40, "pb": 1.05, "dividend_yield": 4.10,
      "high_52w": 11.50, "low_52w": 7.80, "lot_size": 100,
-     "band": [8.45, 9.18], "anchor": "PB 分位", "percentile": 61.0,
+     "band": [9.14, 9.93], "anchor": "PB 分位", "percentile": 61.0,
+     "base_price": 10.60, "base_as_of": "2025-12-15 收盘",
      "expensiveness": "中性偏上", "confidence": "standard"},
     {"key": "liquor", "name": "示例白酒", "primary": "sh600519", "calibration": "600519.SH",
      "market": "A", "trade_currency": "CNY", "role": "watch", "price": 1500,
-     "prev_close": 1488, "chg_pct": 0.81, "chg_ytd": -4.20,
+     "prev_close": 1488, "chg_pct": 0.81, "chg_ytd": -4.20, "volume_ratio": 0.74,
      "pe_ttm": 24.30, "pb": 8.10, "dividend_yield": 3.00,
      "high_52w": 1800, "low_52w": 1300, "lot_size": 100,
      "band": [1338.6, 1455], "anchor": "PE 分位", "percentile": 38.0,
      "expensiveness": "接近合理", "confidence": "standard"},
     {"key": "bank_hk", "name": "示例银行-H", "primary": "hk00005", "calibration": "0005.HK",
      "market": "HK", "trade_currency": "HKD", "role": "watch", "price": 78.50,
-     "prev_close": 78.10, "chg_pct": 0.51, "chg_ytd": 11.20,
+     "prev_close": 78.10, "chg_pct": 0.51, "chg_ytd": 11.20, "volume_ratio": 0.88,
      "pe_ttm": 8.20, "pb": 0.95, "dividend_yield": 6.10,
      "high_52w": 88.00, "low_52w": 62.00, "lot_size": 400,
      "band": [70.05, 76.14], "anchor": "股息率分位", "percentile": 30.0,
      "expensiveness": "接近合理", "confidence": "reference"},
     {"key": "exchange", "name": "示例交易所", "primary": "hk00388", "calibration": "0388.HK",
      "market": "HK", "trade_currency": "HKD", "role": "holding", "price": 320.00,
-     "prev_close": 317.00, "chg_pct": 0.95, "chg_ytd": 15.60,
+     "prev_close": 317.00, "chg_pct": 0.95, "chg_ytd": 15.60, "volume_ratio": 1.05,
      "pe_ttm": 30.10, "pb": 7.80, "dividend_yield": 2.80,
      "high_52w": 380.00, "low_52w": 240.00, "lot_size": 100,
      "band": None, "anchor": "持仓：加仓区间另算", "percentile": 55.0,
      "expensiveness": "中性", "confidence": "standard"},
     {"key": "insurer", "name": "示例保险", "primary": "hk01299", "calibration": "1299.HK",
      "market": "HK", "trade_currency": "HKD", "role": "observe_only", "price": 58.00,
-     "prev_close": 58.60, "chg_pct": -1.02, "chg_ytd": -6.80,
+     "prev_close": 58.60, "chg_pct": -1.02, "chg_ytd": -6.80, "volume_ratio": 1.31,
      "pe_ttm": 12.60, "pb": 1.40, "dividend_yield": 2.10,
      "high_52w": 76.00, "low_52w": 48.00, "lot_size": 100,
      "band": None, "anchor": None, "percentile": None,
@@ -159,8 +164,9 @@ def build_bands_block(as_of: str) -> str:
             lines.append(f"    band: [{c['band'][0]}, {c['band'][1]}]")
             # 基准价必须独立记账并带日期：只写 last_price 会让基准价随行情漂移，
             # 上沿 = 现价×(1-d) 就退化成当日价的函数，区间再也追不上价格。
-            lines.append(f"    band_base_price: {c['price']}")
-            lines.append(f"    band_base_as_of: {as_of} 收盘")
+            # 允许 per-code 覆盖（演示里那只「在区间内」的标的锚在更早一天）。
+            lines.append(f"    band_base_price: {c.get('base_price', c['price'])}")
+            lines.append(f"    band_base_as_of: {c.get('base_as_of', f'{as_of} 收盘')}")
             # 下沿托底只认锚定日的 52 周低点；取最新快照会让下沿跟着新低一起下移。
             lines.append(f"    low_52w_at_anchor: {c['low_52w']}")
             lines.append("    low_52w_source: quotes.json low_52w（收盘口径，锚定日留档）")
@@ -322,6 +328,16 @@ def main() -> None:
         assert len(DEMO_CODES) == 6
         assert all(c["primary"] not in DEMO_PEERS for c in DEMO_CODES) or True
         assert all(len(v) == 3 for v in DEMO_PEERS.values()), "each group needs 3 peers"
+        # DEMO_CODES（供区间块）与 assets/demo/quotes.json（行情快照）是两份数据，
+        # 价格漂了不会报错，只会让「距现价」「在区间内」算错——这里硬校验一次，
+        # 避免改一处忘另一处（曾发生过）。
+        _q = json.loads((DEMO / "quotes.json").read_text(encoding="utf-8"))["quotes"]
+        for c in DEMO_CODES:
+            got = _q.get(c["primary"]) or {}
+            for k in ("price", "prev_close", "chg_pct", "volume_ratio"):
+                assert k in got, f"{c['primary']} quotes.json 缺字段 {k}"
+                assert abs(float(got[k]) - float(c[k])) < 0.011, \
+                    f"{c['primary']} {k} 不一致：codes={c[k]} quotes={got[k]}"
         print("instance.py self-test OK")
         return
 
