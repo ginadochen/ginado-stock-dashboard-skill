@@ -2,6 +2,31 @@
 
 All notable changes to this project are documented here. Dates use `YYYY-MM-DD`.
 
+## [0.6.0] - 2026-11-25
+
+这一版补上三处「规则说了、代码没做」的缺口：买入区间的锚会漂、集中度分母虚设、利润有没有变成现金看不出来。
+
+### 新增
+
+- **买入区间换锚与审计（`scripts/recalc_buy_bands.py`）**。区间不再按现价算，锚是 `band_base_price`（配 `band_base_as_of`），并单独留档锚定日的 52 周低点 `low_52w_at_anchor`。两条换锚触发：距锚定日超 `base_max_trade_days`（默认 20）个交易日，或最新**收盘价**相对基准价偏离超 `base_max_drift`（默认 10%）；盘中价一律不触发。下沿在「52 周低点高于上沿」时退回 `上沿×0.92`，防止区间倒挂。脚本只读，末尾「配置与复算不一致」必须为 0，支持 `--json` / `--strict` / `--self-test`。
+- **集中度方案 B**：分母改为**当前总资产**，只在入金/出金达 5% 或每月首个交易日重置，刻意不因股价下跌下调。逐票上限放 `caps`，上限金额 / 剩余空间 / 可补股数全部由脚本派生，配置里不再写死金额。新增 `exemptions`（临时豁免）：只覆盖上限、必须带 `expires_at`，到期自动回落并在页面标出剩余天数。
+- **经营现金流质量模块**。`earnings.json` 每期新增 `ocf` / `ocf_q` / `ocf_yoy` / `ocf_q_yoy` / `ocf_q_base`，组级 `ocf_source`。详情页新增「现金流与利润含金量」卡：5 格数字 + 单期柱状图（缺同年上期的期次标「—」留白）+ 五档判定（警示 / 健康 / 偏弱 / 中性 / 不适用）。看板观察池新增「现金含量」列，持仓卡新增经营现金流格。
+- `references/methodology.md` 新增「现金流质量」与改写后的「可接受价格带」「集中度护栏」；`references/data-contract.md` 新增经营现金流口径与三条硬禁止；`references/pitfalls.md` 新增第 43、44 条（累计当单季、港股 HKD 跨期相减）。
+
+### 变更
+
+- `assets/templates/buy-bands.yaml.example` 的 `method` 由扁平字符串改为嵌套结构（含 `base_price_rule`）。旧实例的扁平写法仍能读，页面会提示「尚未配置换锚阈值」。
+- `assets/templates/portfolio.yaml.example` 的 `concentration_limit` 重写为方案 B；`max_add_shares` 从配置移除，改由脚本按「分母 × 上限 × 整手」派生。
+- 现金流判定与文案由构建脚本逐期生成、随 payload 下发，页面 JS 只在切换报告期时替换文本，**不重复实现规则**。
+- `docs/screenshots/` 八张图全部按 demo 实例重截（深色，1400 宽，2× 采样后缩小）。
+
+### 修复
+
+- 详情页不再声称「经营现金流无结构化字段」——字段有了，声明还留着会让页面自相矛盾。
+- 持仓市值对**展示币种**的持仓重复乘了一次汇率（本币持仓会被多乘 0.85）。
+- demo 财报的 `type` 标签与报告期不符：3 月底也标 `FY`，改为按月份输出 `Q1累计 / H1累计 / Q3累计 / FY`。不改的话「累计 − 累计 = 单季」会把单季差分算错。
+- 「可接受价格带」面板在 `method` 变成映射后会把 Python dict 字面量打印到页面上。
+
 ## [0.5.0] - 2026-11-13
 
 一次性报告不再自带一套皮肤。看板和研报现在共用同一套色板与主题状态。

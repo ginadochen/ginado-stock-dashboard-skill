@@ -12,7 +12,7 @@
 |---|---|---|---|
 | 1 | 仓库从零创建，首次提交即干净 | 新建独立目录，只复制白名单文件；**不在生产实例里 `git init`** | ✅ 通过（本仓库为新建目录，无历史） |
 | 2 | 默认拒绝式忽略规则 | `.gitignore` 首行 `*`，仅 `!` 放行白名单；`git check-ignore -q` 抽查 13 个路径 | ✅ 通过：7 个白名单文件可提交，`config.yaml` / `secret.jpg` / `data/` / `.sandbox/` / `dist/` / `__pycache__` 全部被忽略 |
-| 3 | 敏感信息扫描 0 命中 | `python scripts/privacy_check.py --root . --strict` | ✅ 通过：0 命中；图片仅 `docs/screenshots/` 下的 6 张 demo 截图，逐条打印复核 |
+| 3 | 敏感信息扫描 0 命中 | `python scripts/privacy_check.py --root . --strict` | ✅ 通过：0 命中；图片仅 `docs/screenshots/` 下的 8 张 demo 截图，逐条打印复核 |
 | 4 | 模板无硬编码 | 扫描 `assets/templates/` 与 `references/` 中的金额、邮箱、绝对路径、token、UUID | ✅ 通过：0 命中 |
 | 5 | 脚本无路径推断 | 扫描 `scripts/*.py` 中 `Path(__file__).parent.parent` 与硬编码盘符 | ✅ 通过：全部脚本以 `--root` 显式接收实例目录 |
 | 6 | 演示数据虚构且可识别 | 所有 demo 快照 `source: demo-fixture`；金额明显整圆；无真实标的组合 | ✅ 通过：6 只演示标的与生产观察池及同业清单零重叠 |
@@ -74,3 +74,5 @@ python scripts/privacy_check.py --root . --strict --codes CODE1,CODE2,CODE3
 - **2026-11-13 v0.5.0 变更复扫**：新增 `scripts/report_style.py`、`references/remote-access.md`，修改 `SKILL.md`、`CHANGELOG.md`、`references/pitfalls.md`。`privacy_check.py --root . --strict` 0 命中。新增内容只含通用占位（`stock.example.com`、`localhost`），不含真实域名、账号 ID、Access 应用 ID、邮箱或密码。
 - 同次修正 `ipv4` 规则：放行 `127.0.0.1` 与 `0.0.0.0`。这两个是回环/通配地址，不构成隐私泄露；原规则会把任何讲「源站回源到本机端口」的文档误判为违规，属于假阳性。其余内网与公网 IPv4 仍然命中。
 - 演示验证在 `.sandbox/` 内完成（demo 实例 + 虚构报告），验证后已删除，未进入仓库。
+- **2026-11-25 v0.6.0 变更复扫**：新增 `scripts/recalc_buy_bands.py`（只读审计，`--root` 显式传参、零 PyYAML），新增现金流质量模块（`build_stock_pages.py` / `build_dashboard.py`），重写 `buy-bands` / `portfolio` 两个配置模板，同步 `data-contract` / `methodology` / `pitfalls` / `SKILL` / `README` / `CHANGELOG`。`privacy_check.py --root . --strict` 0 命中；`layout_check.py` 通过；8 张截图全部由 demo 实例重截。
+- 同次修正一处扫描误报：demo 豁免示例里给 `add_quota_shares` 填了一个三位数，直接命中 `share-count` 规则（`shares:` 后跟三位数，正是真实持仓的形状）。规则本身没错，改的是 demo——额度字段改为注释说明，不填时看板省略该段而非显示「— 股」。这条例值得留档：**演示数据也要按真实数据的隐私标准写**，否则为了演示好看会顺手造出违规样本；连把这件事写进本文档时，都不能把那串数字原样抄过来。

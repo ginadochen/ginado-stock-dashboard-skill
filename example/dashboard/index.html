@@ -107,7 +107,7 @@ th.num,td.num{text-align:right}
 .bar .lbl{position:absolute;top:11px;font-size:10px;color:var(--text-3);font-family:var(--mono);transform:translateX(-50%)}
 
 /* holdings + calculator */
-.pos-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.pos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
 .pos-cell{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:11px 13px}
 .pos-cell .k{font-size:11px;color:var(--text-3)} .pos-cell .v{font-family:var(--mono);font-size:17px;font-weight:650;margin-top:2px}
 @media(max-width:760px){.pos-grid{grid-template-columns:repeat(2,1fr)}}
@@ -286,31 +286,34 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 <div class="macro-legend"><span>中国为「当期值 + 同比」，美国为「实际 / 预期 / 前值」，频率亦不同——只并排看方向，不画同一条曲线、不算差值</span><span>数据期与披露日分列，不拿旧值冒充当期值</span><span>预期值接口未返回时留空，不填 0</span></div>
 <div class="src">来源 demo-fixture (fictional)；取数 2026-01-05T15:00:00+08:00；指标定义 config/macro.yaml。中国为「当期值 + 同比」，美国为「实际 / 预期 / 前值」，只并排看方向，不画同一条曲线、不算差值</div>
 </div></details></section>
-<section class="card"><div class="card-head"><h2>持仓与补仓摊薄</h2><span class="hint">护栏：分母锁定 / 整手 / 集中度红线 / 资金上限</span></div>
+<section class="card"><div class="card-head"><h2>持仓与补仓摊薄</h2><span class="hint">护栏：分母=总资产 / 整手 / 逐票上限 / 资金上限</span></div>
 <div class="pos-grid">
 <div class="pos-cell"><div class="k">持股</div><div class="v">800 股</div></div>
 <div class="pos-cell"><div class="k">成本价</div><div class="v">400.00 HKD</div></div>
 <div class="pos-cell"><div class="k">现价</div><div class="v">320.00 HKD</div></div>
 <div class="pos-cell"><div class="k">市值</div><div class="v">217,600.00 CNY</div></div>
+<div class="pos-cell"><div class="k">经营现金流</div><div class="v">85.95 亿</div></div>
 </div>
-<div class="notice"><b>浮亏 -20.00%</b>　回到成本价需要 <b>+25.00%</b>；当前占总资产 <b>43.5%</b>（红线 50%）。<a class="detail-link" href="stocks/hk00388.html">财报详情 →</a></div>
+<div class="notice"><b>浮亏 -20.00%</b>　回到成本价需要 <b>+25.00%</b>；当前占总资产 <b>43.5%</b>（上限 60%）。<br><b style="color:var(--warn)">豁免中：上限临时 60%，到期 2026-03-31（剩 85 天）</b>——到期自动退回原上限并恢复「禁止加仓」，不另行通知。<a class="detail-link" href="stocks/hk00388.html">财报详情 →</a></div>
+<div class="src" style="margin-top:6px">派生上限 300,000.00 CNY · 剩余空间 82,400.00 · 按现价整手可补 <b>300 股</b>（分母 500,000.00 × 上限 60%，金额与股数由脚本派生，不接受手写值）</div>
 <div class="calc"><div>
 <div class="eyebrow">摊薄效果计算器</div>
-<label>补仓股数（整手 100 股，上限 400 股）</label>
-<input type="range" id="add-shares-range" min="0" max="400" step="100" value="0">
-<input type="number" id="add-shares-input" min="0" max="400" step="100" value="0">
+<label>补仓股数（整手 100 股，上限 300 股）</label>
+<input type="range" id="add-shares-range" min="0" max="300" step="100" value="0">
+<input type="number" id="add-shares-input" min="0" max="300" step="100" value="0">
 <div class="privacy-note">本输入只在页面内存中计算，不写入浏览器存储、URL 或日志；关页即丢。</div>
 </div><div class="calc-out" id="calc-out"></div></div>
-<div class="notice" style="margin-top:12px"><b>护栏</b>　分母固定，不因股价下跌、市值缩水自动放开补仓空间；被动越线只标红并停止提示补仓，不提示减仓。</div>
+<div class="notice" style="margin-top:12px"><b>护栏</b>　分母 = 当前总资产 500,000.00 CNY，只在入金/出金达 5% 或每月首个交易日重置，<b>不因股价下跌下调</b>——否则一跌就自动腾出补仓空间，等于放开「越跌越补」。逐票上限见 caps，临时豁免必须带到期日、过期自动回落。被动越线只标红并停止提示补仓，不提示减仓。</div>
 </section>
 <section class="card"><div class="card-head"><h2>观察池 · 可接受价格带</h2><span class="hint">当前可接受价格带 + 估值偏贵程度，非目标价预测</span></div>
-<div style="overflow-x:auto"><table><thead><tr><th>标的</th><th class="num">现价</th><th class="num">今日</th><th>偏贵程度</th><th class="num">可接受带</th><th class="num">年内</th><th>财报</th></tr></thead><tbody>
+<div style="overflow-x:auto"><table><thead><tr><th>标的</th><th class="num">现价</th><th class="num">今日</th><th>偏贵程度</th><th class="num">可接受带</th><th class="num">现金含量</th><th class="num">年内</th><th>财报</th></tr></thead><tbody>
 <tr>
 <td><b>示例银行</b><span class="mono hint"> sh601398</span></td>
 <td class="num mono">6.20</td>
 <td class="num mono up">+0.81%</td>
 <td>偏低估</td>
-<td class="num mono">5.58 – 5.96</td>
+<td class="num mono">5.53 – 6.01</td>
+<td class="num" style="color:var(--ok)" title="2025-12-31 FY：经营现金流 78.20 亿 CNY ÷ 归母净利">1.36×</td>
 <td class="num mono up">+3.10%</td>
 <td><a class="detail-link" href="stocks/sh601398.html">财报详情 →</a></td>
 </tr>
@@ -319,7 +322,8 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 <td class="num mono">9.80</td>
 <td class="num mono down">-1.21%</td>
 <td>中性偏上</td>
-<td class="num mono">8.62 – 9.31</td>
+<td class="num mono">8.45 – 9.18</td>
+<td class="num" style="color:var(--warn)" title="2025-12-31 FY：经营现金流 30.58 亿 CNY ÷ 归母净利">0.44×</td>
 <td class="num mono up">+8.40%</td>
 <td><a class="detail-link" href="stocks/sh601857.html">财报详情 →</a></td>
 </tr>
@@ -328,7 +332,8 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 <td class="num mono">1,500.00</td>
 <td class="num mono up">+0.81%</td>
 <td>接近合理</td>
-<td class="num mono">1,275.00 – 1,380.00</td>
+<td class="num mono">1,338.60 – 1,455.00</td>
+<td class="num" style="color:var(--ok)" title="2025-12-31 FY：经营现金流 105.95 亿 CNY ÷ 归母净利">1.30×</td>
 <td class="num mono down">-4.20%</td>
 <td><a class="detail-link" href="stocks/sh600519.html">财报详情 →</a></td>
 </tr>
@@ -337,7 +342,8 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 <td class="num mono">78.50</td>
 <td class="num mono up">+0.51%</td>
 <td>接近合理</td>
-<td class="num mono">70.65 – 75.36</td>
+<td class="num mono">70.05 – 76.14</td>
+<td class="num" style="color:var(--text-2)" title="2025-06-30 H1累计：经营现金流 70.97 亿 HKD ÷ 归母净利">0.85×</td>
 <td class="num mono up">+11.20%</td>
 <td><a class="detail-link" href="stocks/hk00005.html">财报详情 →</a></td>
 </tr>
@@ -347,6 +353,7 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 <td class="num mono up">+0.95%</td>
 <td>中性</td>
 <td class="num mono">— 另算</td>
+<td class="num" style="color:var(--text-2)" title="2025-06-30 H1累计：经营现金流 85.95 亿 HKD ÷ 归母净利">0.90×</td>
 <td class="num mono up">+15.60%</td>
 <td><a class="detail-link" href="stocks/hk00388.html">财报详情 →</a></td>
 </tr>
@@ -356,37 +363,38 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 <td class="num mono down">-1.02%</td>
 <td>仅观察</td>
 <td class="num mono">— 仅观察</td>
+<td class="num" title="归母净利为负，含金量比率无经济含义">不适用</td>
 <td class="num mono down">-6.80%</td>
 <td><a class="detail-link" href="stocks/hk01299.html">财报详情 →</a></td>
 </tr>
 </tbody></table></div>
-<div class="src">区间为规则生成的参考带，不是目标价预测；到价不等于买点，需收盘确认、无放量杀跌、失效条件未触发。财报发布、除权除息、商品价格大变后必须重算。红涨绿跌，正收益显式带 +。</div>
+<div class="src">区间为规则生成的参考带，不是目标价预测；到价不等于买点，需收盘确认、无放量杀跌、失效条件未触发。上沿锚在 <b>band_base_price 基准价（不是现价）</b>，下沿托底用锚定日的 52 周低点。财报发布、除权除息、商品价格大变后必须重算。红涨绿跌，正收益显式带 +。</div>
 </section>
 <section class="card"><div class="card-head"><h2>52 周价格位置</h2><span class="hint">现价标记 + 可接受带，一眼看出离买点多远</span></div>
 <div class="pmap-row"><div class="pmap-head"><div class="pmap-name"><b>示例银行</b><span class="mono">sh601398 · 6.20</span></div><a class="detail-link" href="stocks/sh601398.html">财报详情 →</a></div>
 <div class="bar">
-<span class="band" style="left:29.0%;width:19.0%"></span>
+<span class="band" style="left:26.5%;width:24.0%"></span>
 <span class="mark" style="left:60.0%"></span>
 <span class="lbl" style="left:0%">5</span>
 <span class="lbl" style="left:100%">7</span>
 </div></div>
 <div class="pmap-row"><div class="pmap-head"><div class="pmap-name"><b>示例能源</b><span class="mono">sh601857 · 9.80</span></div><a class="detail-link" href="stocks/sh601857.html">财报详情 →</a></div>
 <div class="bar">
-<span class="band" style="left:22.2%;width:18.6%"></span>
+<span class="band" style="left:17.6%;width:19.7%"></span>
 <span class="mark" style="left:54.1%"></span>
 <span class="lbl" style="left:0%">8</span>
 <span class="lbl" style="left:100%">12</span>
 </div></div>
 <div class="pmap-row"><div class="pmap-head"><div class="pmap-name"><b>示例白酒</b><span class="mono">sh600519 · 1,500.00</span></div><a class="detail-link" href="stocks/sh600519.html">财报详情 →</a></div>
 <div class="bar">
-<span class="band" style="left:0.0%;width:16.0%"></span>
+<span class="band" style="left:7.7%;width:23.3%"></span>
 <span class="mark" style="left:40.0%"></span>
 <span class="lbl" style="left:0%">1,300</span>
 <span class="lbl" style="left:100%">1,800</span>
 </div></div>
 <div class="pmap-row"><div class="pmap-head"><div class="pmap-name"><b>示例银行-H</b><span class="mono">hk00005 · 78.50</span></div><a class="detail-link" href="stocks/hk00005.html">财报详情 →</a></div>
 <div class="bar">
-<span class="band" style="left:33.3%;width:18.1%"></span>
+<span class="band" style="left:31.0%;width:23.4%"></span>
 <span class="mark" style="left:63.5%"></span>
 <span class="lbl" style="left:0%">62</span>
 <span class="lbl" style="left:100%">88</span>
@@ -474,18 +482,18 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 <div class="privacy-note">⚠ 表单内容<b>只在本页内存</b>生成指令，不写 localStorage、不拼 URL、不进浏览器历史、不进日志，关页即丢。把指令粘贴回 WorkBuddy 对话，由 Agent 在授权后执行写入。演示模式下只改演示配置，不触发真实推送。</div>
 </section></div>
 <section class="card"><div class="card-head"><h2>口径与方法</h2><span class="hint">渐进式披露，按需展开</span></div>
-<details><summary>可接受价格带的算法</summary><div class="detail-body">估值锚 × 安全边际折算价格带，再用 52 周高低收窄；同卡标注估值偏贵程度。公式：d = max(0, (anchor_percentile - 50) / 100) * safety_factor + base_margin。每个区间带安全边际、触发确认条件、失效条件三件套；按行业选锚（红利看股息率分位、周期股看 PB 不用 PE、成长股看 PE/PEG），未盈利或次新标的不给区间。<b>到价不等于买点</b>。</div></details>
-<details><summary>数据源健康与自动降级</summary><div class="detail-body">自检时间：2026-11-13T19:12:04+08:00；校准源状态：<b>unknown</b>。取数前自检；不可用时跳过该源全部调用、不重试、不请求重连；恢复后自动补取真实分位、把参考级升回 standard 并重算区间。<b>禁止用 K 线价格分位冒充 PE/PB 历史分位</b>。</div></details>
+<details><summary>可接受价格带的算法</summary><div class="detail-body">估值锚映射 + 基准价折让 + 52 周低点托底，基准价带有效期。公式：d = max(0, (anchor_percentile - 50) / 100) * safety_factor + base_margin。<ul style="margin:8px 0 0 18px"><li>上沿 = 基准价 × (1 - d)，基准价不是现价</li><li>下沿 = max(上沿 × 0.92, 52周低点)</li><li>52 周低点 ≥ 上沿 时下沿退回 上沿 × 0.92，防止区间倒挂</li></ul><div style="margin-top:8px">基准价独立记账（<span class="mono">band_base_price</span> + <span class="mono">band_base_as_of</span>），<b>不是现价</b>；超 20 个交易日或收盘价偏离超 10% 需换锚，换锚只认收盘价、盘中价不触发。下沿托底只用<b>锚定日</b>的 52 周低点，股价后来创新低不追认——否则下沿会跟着价格一起下移。复算与审计：<span class="mono">scripts/recalc_buy_bands.py</span>。</div>每个区间带安全边际、触发确认条件、失效条件三件套；按行业选锚（红利看股息率分位、周期股看 PB 不用 PE、成长股看 PE/PEG），未盈利或次新标的不给区间。<b>到价不等于买点</b>。</div></details>
+<details><summary>数据源健康与自动降级</summary><div class="detail-body">自检时间：2026-11-25T19:45:11+08:00；校准源状态：<b>unknown</b>。取数前自检；不可用时跳过该源全部调用、不重试、不请求重连；恢复后自动补取真实分位、把参考级升回 standard 并重算区间。<b>禁止用 K 线价格分位冒充 PE/PB 历史分位</b>。</div></details>
 <details><summary>三重币种与双源分歧</summary><div class="detail-body">财报记账本位币、股价交易币种、账户展示币种三者分离；跨市场只比比率与增速，不比绝对金额；A/H 按自然年季度对齐并标注周期差。双源冲突时两个值同时保留并标 conflict，禁止静默取一。汇率 HKDCNY = 0.85（demo-fixture (fictional)）。</div></details>
 <details><summary>未取到的数据</summary><div class="detail-body">10Y PE/PB percentile：hk00005、hk01299。原因：demo: 模拟校准源不可用。处理：保持 confidence: reference，禁止用价格分位冒充估值分位。一致预期若机构数为 0，标「平台测算值，非一手机构一致预期，需核实原文」。缺口标「未覆盖」不代表该指标为零或中性。</div></details>
 <details><summary>图表与页面规范</summary><div class="detail-body">分组柱状图 + 真实金额纵轴 + 0 线；柱端数值常显（按量级自适应精度、防重叠避让）；横轴每个报告期一个刻度，两级坐标（月份 + 年份分组带），首尾留白 ≥ 28；正值标柱顶、亏损标柱底。所有网页单文件自包含，不引用外链 CSS/JS。</div></details>
 </section>
 <div class="foot">
-<div class="src">数据来源：demo-fixture（2026-01-05 收盘）；估值分位：demo-fixture；财报：demo-fixture；区间：config/buy-bands.yaml。构建时间：2026-11-13T19:12:04+08:00。</div>
+<div class="src">数据来源：demo-fixture（2026-01-05 收盘）；估值分位：demo-fixture；财报：demo-fixture；区间：config/buy-bands.yaml。构建时间：2026-11-25T19:45:12+08:00。</div>
 <div>本页面全部为<b>虚构演示数据</b>，仅用于展示样式与交互，不代表任何真实行情或持仓。</div>
 <div style="margin-top:8px">免责声明：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</div>
 </div></div>
-<script>window.__D__ = {"calc": {"shares": 800, "cost": 400.0, "price": 320.0, "fx": 0.85, "lot": 100, "ccy": "HKD", "display": "CNY", "denominator": 500000.0, "maxAdd": 400, "limit": 0.5, "capital": 100000.0}, "mode": "demo"};</script>
+<script>window.__D__ = {"calc": {"shares": 800, "cost": 400.0, "price": 320.0, "fx": 0.85, "lot": 100, "ccy": "HKD", "display": "CNY", "denominator": 500000.0, "maxAdd": 300, "limit": 0.6, "capital": 100000.0}, "mode": "demo"};</script>
 <script>
 (function(){
   var D = window.__D__ || {};
@@ -547,7 +555,7 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
       ['回本所需涨幅', (breakEven>0?'+':'')+breakEven.toFixed(2)+'%'],
       ['本次新增投入', spend.toLocaleString(undefined,{maximumFractionDigits:0})+' '+c.display],
       ['补仓后市值', newValue.toLocaleString(undefined,{maximumFractionDigits:0})+' '+c.display],
-      ['占总资产(分母锁定)', ratio.toFixed(1)+'%']
+      ['占总资产', ratio.toFixed(1)+'%']
     ];
     var html='';
     for(var i=0;i<rows.length;i++) html+='<div class="row"><span>'+rows[i][0]+'</span><b>'+rows[i][1]+'</b></div>';
@@ -555,7 +563,7 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
     if(n%lot!==0) problems.push('不是 '+lot+' 股整手');
     if(n>c.maxAdd) problems.push('超过最大补仓 '+c.maxAdd+' 股');
     if(spend>c.capital) problems.push('超过资金上限');
-    if(ratio>c.limit*100) problems.push('超过集中度红线 '+(c.limit*100).toFixed(0)+'%');
+    if(ratio>c.limit*100) problems.push('超过单票上限 '+(c.limit*100).toFixed(0)+'%');
     if(problems.length) html+='<div class="notice bad"><b>护栏触发</b>　'+problems.join('；')+'。不再提示买点。</div>';
     else if(n>0) html+='<div class="notice">摊薄只改变账面成本，不改善盈利能力，只放大暴露。先写买入理由与失效条件，再看数字。</div>';
     out.innerHTML=html;

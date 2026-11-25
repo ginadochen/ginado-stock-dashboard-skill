@@ -129,7 +129,7 @@ th.num,td.num{text-align:right}
 .bar .lbl{position:absolute;top:11px;font-size:10px;color:var(--text-3);font-family:var(--mono);transform:translateX(-50%)}
 
 /* holdings + calculator */
-.pos-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:14px}
+.pos-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:14px}
 .pos-cell{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:11px 13px}
 .pos-cell .k{font-size:11px;color:var(--text-3)} .pos-cell .v{font-family:var(--mono);font-size:17px;font-weight:650;margin-top:2px}
 @media(max-width:760px){.pos-grid{grid-template-columns:repeat(2,1fr)}}

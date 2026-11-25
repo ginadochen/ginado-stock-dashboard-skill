@@ -129,13 +129,13 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}
 <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
 <select id="period-select">
 <option value="0">2025-12-31 · FY</option>
-<option value="1">2025-09-30 · Q3</option>
-<option value="2">2025-06-30 · H1</option>
-<option value="3">2025-03-31 · FY</option>
+<option value="1">2025-09-30 · Q3累计</option>
+<option value="2">2025-06-30 · H1累计</option>
+<option value="3">2025-03-31 · Q1累计</option>
 <option value="4">2024-12-31 · FY</option>
-<option value="5">2024-09-30 · Q3</option>
-<option value="6">2024-06-30 · H1</option>
-<option value="7">2024-03-31 · FY</option>
+<option value="5">2024-09-30 · Q3累计</option>
+<option value="6">2024-06-30 · H1累计</option>
+<option value="7">2024-03-31 · Q1累计</option>
 </select>
 <span class="hint mono" id="period-label">2025-12-31</span></div>
 <div class="kpi-grid">
@@ -143,6 +143,8 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}
 <div class="kpi-cell"><div class="k">归母净利</div><div class="v " id="k-np">69.50 亿</div></div>
 <div class="kpi-cell"><div class="k">营收同比</div><div class="v up" id="k-rev-yoy">7.20%</div></div>
 <div class="kpi-cell"><div class="k">净利同比</div><div class="v up" id="k-np-yoy">4.80%</div></div>
+<div class="kpi-cell"><div class="k">经营现金流（累计）</div><div class="v" id="k-ocf">30.58 亿</div></div>
+<div class="kpi-cell"><div class="k">现金含量</div><div class="v" id="k-cash">0.44×</div></div>
 </div>
 <div class="trend-wrap"><div class="eyebrow" style="margin-bottom:6px">近 8 期营收 / 归母净利（亿元 · CNY）</div><svg id="trend-svg" class="trend-svg" viewBox="0 0 620 224" role="img" aria-label="营收与归母净利分组柱状图"></svg><div class="legend"><span><i style="background:var(--accent)"></i>营业收入</span><span><i style="background:var(--warn)"></i>归母净利</span><span><i style="background:var(--accent);opacity:.25"></i>当前报告期</span></div><div class="src"><b>柱端直接标注金额</b>（按量级自适应精度，悬停仅补充完整日期与 2 位小数原值）；纵轴为绝对金额（亿元 · 本页财报币种），亏损期柱体向下延伸；横轴每个刻度对应一个报告期（月份），下方短线按所属年份分组。净利柱明显矮于营收柱是真实量级差，不是绘图误差；A 股 CNY 与港股 HKD 不比绝对金额。</div></div>
 </section>
@@ -159,7 +161,19 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}
 <div class="kpi-cell"><div class="k">EPS</div><div class="v" id="k-eps">0.69</div></div>
 <div class="kpi-cell"><div class="k">资产负债率</div><div class="v" id="k-debt">37.00%</div></div>
 </div>
-<div class="notice warn">经营现金流 ÷ 净利润、分部结构无结构化字段，标「未覆盖」，不做估算。</div>
+<div class="notice warn">分部结构（按业务 / 按地区）无结构化字段，标「未覆盖」，不做估算；经营现金流见下一张卡。</div>
+</section>
+<section class="card"><div class="card-head"><h2>现金流与利润含金量</h2><span class="hint">利润是不是真收到了钱</span></div>
+<div class="kpi-grid">
+<div class="kpi-cell"><div class="k">本期单期</div><div class="v" id="k-ocf-q">-6.27 亿</div></div>
+<div class="kpi-cell"><div class="k">利润含金量</div><div class="v" id="k-cash-ratio">0.44×</div></div>
+<div class="kpi-cell"><div class="k">累计同比</div><div class="v" id="k-ocf-yoy">+7.07%</div></div>
+<div class="kpi-cell"><div class="k">单期同比</div><div class="v" id="k-ocf-qyoy">+39.33%</div></div>
+<div class="kpi-cell"><div class="k">上年同期单期</div><div class="v" id="k-ocf-base">-4.50 亿</div></div>
+</div>
+<div class="notice" id="cash-verdict"><b>现金流判定 · <span style="color:var(--warn)">偏弱</span></b>　经营现金流净流入 30.58 亿 CNY（累计口径），本期单期 -6.27 亿，累计同比 +7.07%。利润含金量仅 0.44 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。注意：累计仍为正但<b>单期已转负</b>，先排查是否大额预付款、季节性回款或一次性支出。</div>
+<div class="trend-wrap"><div class="eyebrow" style="margin-bottom:6px">近 8 期单期经营现金流（亿元 · CNY）</div><svg viewBox="0 0 620 200" class="trend-svg" role="img" aria-label="近 8 期单期经营现金流（亿元 · CNY）"><line x1="56" y1="154.0" x2="602" y2="154.0" stroke="var(--border)" stroke-width="0.7" opacity="0.5"/><text x="49" y="156.7" font-size="7.5" fill="var(--text-3)" text-anchor="end">-6</text><line x1="56" y1="95.0" x2="602" y2="95.0" stroke="var(--border)" stroke-width="0.7" opacity="0.5"/><text x="49" y="97.7" font-size="7.5" fill="var(--text-3)" text-anchor="end">14</text><line x1="56" y1="35.9" x2="602" y2="35.9" stroke="var(--border)" stroke-width="0.7" opacity="0.5"/><text x="49" y="38.6" font-size="7.5" fill="var(--text-3)" text-anchor="end">34</text><text x="56" y="12" font-size="7.5" fill="var(--text-3)">亿元 CNY</text><text x="90.1" y="170.0" font-size="8" fill="var(--text-3)" text-anchor="middle">03</text><text x="90.1" y="186.0" font-size="8" fill="var(--text-2)" text-anchor="middle">2024</text><rect x="77.1" y="43.4" width="26.0" height="92.1" rx="2" fill="var(--accent)" opacity="0.88"/><text x="90.1" y="39.4" font-size="7.5" font-weight="600" fill="var(--accent)" text-anchor="middle" stroke="var(--panel-2)" stroke-width="2" paint-order="stroke fill">31.20</text><rect x="56.0" y="22" width="68.2" height="132" fill="transparent"><title>2024-03-31 · Q1累计 · 单期经营现金流 31.20 亿 CNY</title></rect><text x="158.4" y="170.0" font-size="8" fill="var(--text-3)" text-anchor="middle">06</text><rect x="145.4" y="135.5" width="26.0" height="8.4" rx="2" fill="var(--warn)" opacity="0.88"/><text x="158.4" y="152.9" font-size="7.5" font-weight="600" fill="var(--warn)" text-anchor="middle" stroke="var(--panel-2)" stroke-width="2" paint-order="stroke fill">-2.86</text><rect x="124.2" y="22" width="68.2" height="132" fill="transparent"><title>2024-06-30 · H1累计 · 单期经营现金流 -2.86 亿 CNY</title></rect><text x="226.6" y="170.0" font-size="8" fill="var(--text-3)" text-anchor="middle">09</text><rect x="213.6" y="121.6" width="26.0" height="13.9" rx="2" fill="var(--accent)" opacity="0.88"/><text x="226.6" y="117.6" font-size="7.5" font-weight="600" fill="var(--accent)" text-anchor="middle" stroke="var(--panel-2)" stroke-width="2" paint-order="stroke fill">4.72</text><rect x="192.5" y="22" width="68.2" height="132" fill="transparent"><title>2024-09-30 · Q3累计 · 单期经营现金流 4.72 亿 CNY</title></rect><text x="294.9" y="170.0" font-size="8" fill="var(--text-3)" text-anchor="middle">12</text><rect x="281.9" y="135.5" width="26.0" height="13.3" rx="2" fill="var(--warn)" opacity="0.88"/><text x="294.9" y="157.8" font-size="7.5" font-weight="600" fill="var(--warn)" text-anchor="middle" stroke="var(--panel-2)" stroke-width="2" paint-order="stroke fill">-4.50</text><rect x="260.8" y="22" width="68.2" height="132" fill="transparent"><title>2024-12-31 · FY · 单期经营现金流 -4.50 亿 CNY</title></rect><text x="363.1" y="170.0" font-size="8" fill="var(--text-3)" text-anchor="middle">03</text><text x="363.1" y="186.0" font-size="8" fill="var(--text-2)" text-anchor="middle">2025</text><rect x="350.1" y="22.0" width="26.0" height="113.5" rx="2" fill="var(--accent)" opacity="0.88"/><text x="363.1" y="18.0" font-size="7.5" font-weight="600" fill="var(--accent)" text-anchor="middle" stroke="var(--panel-2)" stroke-width="2" paint-order="stroke fill">38.44</text><rect x="329.0" y="22" width="68.2" height="132" fill="transparent"><title>2025-03-31 · Q1累计 · 单期经营现金流 38.44 亿 CNY</title></rect><text x="431.4" y="170.0" font-size="8" fill="var(--text-3)" text-anchor="middle">06</text><rect x="418.4" y="135.5" width="26.0" height="18.3" rx="2" fill="var(--warn)" opacity="0.88"/><text x="431.4" y="162.8" font-size="7.5" font-weight="600" fill="var(--warn)" text-anchor="middle" stroke="var(--panel-2)" stroke-width="2" paint-order="stroke fill">-6.19</text><rect x="397.2" y="22" width="68.2" height="132" fill="transparent"><title>2025-06-30 · H1累计 · 单期经营现金流 -6.19 亿 CNY</title></rect><text x="499.6" y="170.0" font-size="8" fill="var(--text-3)" text-anchor="middle">09</text><rect x="486.6" y="121.9" width="26.0" height="13.6" rx="2" fill="var(--accent)" opacity="0.88"/><text x="499.6" y="117.9" font-size="7.5" font-weight="600" fill="var(--accent)" text-anchor="middle" stroke="var(--panel-2)" stroke-width="2" paint-order="stroke fill">4.60</text><rect x="465.5" y="22" width="68.2" height="132" fill="transparent"><title>2025-09-30 · Q3累计 · 单期经营现金流 4.60 亿 CNY</title></rect><text x="567.9" y="170.0" font-size="8" fill="var(--text-3)" text-anchor="middle">12</text><rect x="554.9" y="135.5" width="26.0" height="18.5" rx="2" fill="var(--warn)" opacity="0.88"/><text x="567.9" y="163.0" font-size="7.5" font-weight="600" fill="var(--warn)" text-anchor="middle" stroke="var(--panel-2)" stroke-width="2" paint-order="stroke fill">-6.27</text><rect x="533.8" y="22" width="68.2" height="132" fill="transparent"><title>2025-12-31 · FY · 单期经营现金流 -6.27 亿 CNY</title></rect></svg><div class="legend"><span><i style="background:var(--accent)"></i>净流入</span><span><i style="background:var(--warn)"></i>净流出</span><span>「—」= 该期无法拆出单期</span></div><div class="src"><b>单期 = 本期累计 − 同财年上一披露期累计</b>；财年首期（A 股 Q1 / 港股 H1）取累计本身；缺同年上期的期次标「—」留白，<b>不把累计当单期画</b>。港股 HKD 序列按各期汇率折算，跨期相减会造出假增长，同比一律以公告原币为准。</div></div>
+<div class="src">口径来源：demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）。含金量 = 经营现金流 ÷ 归母净利，分子分母同币种，故该比率可跨市场横比；归母净利为负时比率无经济含义，标「不适用」。</div>
 </section>
 <section class="card"><div class="card-head"><h2>估值联动与买入区间</h2><span class="hint">财报发布 / 除权后必须重算</span></div>
 <div style="overflow-x:auto"><table><thead><tr><th>指标</th><th class="num">值</th><th>口径</th></tr></thead><tbody>
@@ -168,7 +182,7 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}
 <tr><td>股息率</td><td class="num mono">4.10%</td><td class="hint">快照值，带 source/as_of/currency</td></tr>
 <tr><td>10 年分位</td><td class="num mono">61.00%</td><td class="hint">快照值，带 source/as_of/currency</td></tr>
 </tbody></table></div>
-<div class="notice"><b>可接受价格带</b>　8.62 – 9.31 （中性偏上；主锚 PB 分位；置信度 standard）。失效观察：财报逻辑破坏、除权除息、商品价格大变时重算</div>
+<div class="notice"><b>可接受价格带</b>　8.45 – 9.18 （中性偏上；主锚 PB 分位；置信度 standard）。失效观察：财报逻辑破坏、除权除息、商品价格大变时重算</div>
 </section>
 <section class="card"><div class="card-head"><h2>同业横比</h2><span class="hint">只比比率与增速，不比绝对金额</span></div>
 <div style="overflow-x:auto"><table><thead><tr><th>同业</th><th>代码</th><th class="num">毛利率</th><th class="num">ROE</th><th class="num">PE</th><th class="num">PB</th></tr></thead><tbody>
@@ -200,7 +214,7 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}
 <section class="card"><div class="card-head"><h2>口径与限制</h2><span class="hint">渐进式披露</span></div>
 <details><summary>本页未覆盖的内容</summary><div class="detail-body"><ul>
 <li>demo: 管理层措辞/指引变化未覆盖</li>
-<li>demo: 经营现金流与分部数据无结构化字段，标未覆盖</li>
+<li>demo: 分部数据无结构化字段，标未覆盖</li>
 <li>demo: 一致预期为平台测算值示例，机构数为 0</li>
 <li>demo: 港股与 A 股报告周期不对齐，已标注周期差</li>
 </ul></div></details>
@@ -208,11 +222,11 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}
 <details><summary>图表规范</summary><div class="detail-body">分组柱状图使用真实金额与 0 线，亏损向下；柱端数值常显并按量级自适应精度、逐个防重叠避让；横轴每个报告期一个刻度，两级坐标（月份 + 年份分组带），首尾留白 ≥ 28；窄屏可横向滚动，不靠缩小字号硬塞；悬停只作精度补充。</div></details>
 </section>
 <div class="foot">
-<div class="src">财报快照：demo-fixture （2026-01-05）；行情估值：2026-01-05；构建时间：2026-11-13T19:12:04+08:00。固定路径 dashboard/stocks/sh601857.html，覆盖更新不改名。</div>
+<div class="src">财报快照：demo-fixture （2026-01-05）；行情估值：2026-01-05；构建时间：2026-11-25T19:45:12+08:00。固定路径 dashboard/stocks/sh601857.html，覆盖更新不改名。</div>
 <div>本页面全部为<b>虚构演示数据</b>。</div>
 <div style="margin-top:8px">免责声明：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</div>
 </div></div>
-<script>window.__D__ = {"periods": [{"period": "2025-12-31", "publ": "2025-13-15", "type": "FY", "revenue": 518.0, "net_profit": 69.5, "rev_yoy": 7.2, "np_yoy": 4.8, "rev_yoy_q": 4.6, "np_yoy_q": 3.2, "gross": 31.0, "net_margin": 13.42, "roe": 9.0, "eps": 0.69, "debt": 37.0, "div_ttm": 0.2}, {"period": "2025-09-30", "publ": "2025-10-15", "type": "Q3", "revenue": 504.0, "net_profit": 67.0, "rev_yoy": 6.6, "np_yoy": 4.4, "rev_yoy_q": 4.3, "np_yoy_q": 3.0, "gross": 31.0, "net_margin": 13.29, "roe": 9.0, "eps": 0.67, "debt": 37.0, "div_ttm": 0.2}, {"period": "2025-06-30", "publ": "2025-07-15", "type": "H1", "revenue": 490.0, "net_profit": 64.5, "rev_yoy": 6.0, "np_yoy": 4.0, "rev_yoy_q": 4.0, "np_yoy_q": 2.8, "gross": 31.0, "net_margin": 13.16, "roe": 9.0, "eps": 0.65, "debt": 37.0, "div_ttm": 0.2}, {"period": "2025-03-31", "publ": "2025-04-15", "type": "FY", "revenue": 476.0, "net_profit": 62.0, "rev_yoy": 5.4, "np_yoy": 3.6, "rev_yoy_q": 3.7, "np_yoy_q": 2.6, "gross": 31.0, "net_margin": 13.03, "roe": 9.0, "eps": 0.62, "debt": 37.0, "div_ttm": 0.2}, {"period": "2024-12-31", "publ": "2024-13-15", "type": "FY", "revenue": 462.0, "net_profit": 59.5, "rev_yoy": 4.8, "np_yoy": 3.2, "rev_yoy_q": 3.4, "np_yoy_q": 2.4, "gross": 31.0, "net_margin": 12.88, "roe": 9.0, "eps": 0.59, "debt": 37.0, "div_ttm": 0.2}, {"period": "2024-09-30", "publ": "2024-10-15", "type": "Q3", "revenue": 448.0, "net_profit": 57.0, "rev_yoy": 4.2, "np_yoy": 2.8, "rev_yoy_q": 3.1, "np_yoy_q": 2.2, "gross": 31.0, "net_margin": 12.72, "roe": 9.0, "eps": 0.57, "debt": 37.0, "div_ttm": 0.2}, {"period": "2024-06-30", "publ": "2024-07-15", "type": "H1", "revenue": 434.0, "net_profit": 54.5, "rev_yoy": 3.6, "np_yoy": 2.4, "rev_yoy_q": 2.8, "np_yoy_q": 2.0, "gross": 31.0, "net_margin": 12.56, "roe": 9.0, "eps": 0.55, "debt": 37.0, "div_ttm": 0.2}, {"period": "2024-03-31", "publ": "2024-04-15", "type": "FY", "revenue": 420.0, "net_profit": 52.0, "rev_yoy": 3.0, "np_yoy": 2.0, "rev_yoy_q": 2.5, "np_yoy_q": 1.8, "gross": 31.0, "net_margin": 12.38, "roe": 9.0, "eps": 0.52, "debt": 37.0, "div_ttm": 0.2}], "currency": "CNY", "code": "sh601857"};</script>
+<script>window.__D__ = {"periods": [{"period": "2025-12-31", "publ": "2025-13-15", "type": "FY", "revenue": 518.0, "net_profit": 69.5, "rev_yoy": 7.2, "np_yoy": 4.8, "rev_yoy_q": 4.6, "np_yoy_q": 3.2, "gross": 31.0, "net_margin": 13.42, "roe": 9.0, "eps": 0.69, "debt": 37.0, "div_ttm": 0.2, "ocf": 30.58, "ocf_q": -6.27, "ocf_q_base": -4.5, "ocf_q_yoy": 39.33, "ocf_yoy": 7.07, "ocf_note": "演示数据：累计口径，单期为同财年差分", "cash_state": "偏弱", "cash_html": "<b>现金流判定 · <span style=\"color:var(--warn)\">偏弱</span></b>　经营现金流净流入 30.58 亿 CNY（累计口径），本期单期 -6.27 亿，累计同比 +7.07%。利润含金量仅 0.44 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。注意：累计仍为正但<b>单期已转负</b>，先排查是否大额预付款、季节性回款或一次性支出。", "cash_ratio": 0.44}, {"period": "2025-09-30", "publ": "2025-10-15", "type": "Q3累计", "revenue": 504.0, "net_profit": 67.0, "rev_yoy": 6.6, "np_yoy": 4.4, "rev_yoy_q": 4.3, "np_yoy_q": 3.0, "gross": 31.0, "net_margin": 13.29, "roe": 9.0, "eps": 0.67, "debt": 37.0, "div_ttm": 0.2, "ocf": 36.85, "ocf_q": 4.6, "ocf_q_base": 4.72, "ocf_q_yoy": -2.54, "ocf_yoy": 11.46, "ocf_note": "演示数据：累计口径，单期为同财年差分", "cash_state": "偏弱", "cash_html": "<b>现金流判定 · <span style=\"color:var(--warn)\">偏弱</span></b>　经营现金流净流入 36.85 亿 CNY（累计口径），本期单期 4.60 亿，累计同比 +11.46%。利润含金量仅 0.55 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。", "cash_ratio": 0.55}, {"period": "2025-06-30", "publ": "2025-07-15", "type": "H1累计", "revenue": 490.0, "net_profit": 64.5, "rev_yoy": 6.0, "np_yoy": 4.0, "rev_yoy_q": 4.0, "np_yoy_q": 2.8, "gross": 31.0, "net_margin": 13.16, "roe": 9.0, "eps": 0.65, "debt": 37.0, "div_ttm": 0.2, "ocf": 32.25, "ocf_q": -6.19, "ocf_q_base": -2.86, "ocf_q_yoy": 116.43, "ocf_yoy": 13.8, "ocf_note": "演示数据：累计口径，单期为同财年差分", "cash_state": "偏弱", "cash_html": "<b>现金流判定 · <span style=\"color:var(--warn)\">偏弱</span></b>　经营现金流净流入 32.25 亿 CNY（累计口径），本期单期 -6.19 亿，累计同比 +13.80%。利润含金量仅 0.50 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。注意：累计仍为正但<b>单期已转负</b>，先排查是否大额预付款、季节性回款或一次性支出。", "cash_ratio": 0.5}, {"period": "2025-03-31", "publ": "2025-04-15", "type": "Q1累计", "revenue": 476.0, "net_profit": 62.0, "rev_yoy": 5.4, "np_yoy": 3.6, "rev_yoy_q": 3.7, "np_yoy_q": 2.6, "gross": 31.0, "net_margin": 13.03, "roe": 9.0, "eps": 0.62, "debt": 37.0, "div_ttm": 0.2, "ocf": 38.44, "ocf_q": 38.44, "ocf_q_base": 31.2, "ocf_q_yoy": 23.21, "ocf_yoy": 23.21, "ocf_note": "演示数据：累计口径，单期为同财年差分", "cash_state": "偏弱", "cash_html": "<b>现金流判定 · <span style=\"color:var(--warn)\">偏弱</span></b>　经营现金流净流入 38.44 亿 CNY（累计口径），本期单期 38.44 亿，累计同比 +23.21%。利润含金量仅 0.62 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。", "cash_ratio": 0.62}, {"period": "2024-12-31", "publ": "2024-13-15", "type": "FY", "revenue": 462.0, "net_profit": 59.5, "rev_yoy": 4.8, "np_yoy": 3.2, "rev_yoy_q": 3.4, "np_yoy_q": 2.4, "gross": 31.0, "net_margin": 12.88, "roe": 9.0, "eps": 0.59, "debt": 37.0, "div_ttm": 0.2, "ocf": 28.56, "ocf_q": -4.5, "ocf_q_base": null, "ocf_q_yoy": null, "ocf_yoy": null, "ocf_note": "演示数据：累计口径，单期为同财年差分", "cash_state": "偏弱", "cash_html": "<b>现金流判定 · <span style=\"color:var(--warn)\">偏弱</span></b>　经营现金流净流入 28.56 亿 CNY（累计口径），本期单期 -4.50 亿。利润含金量仅 0.48 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。注意：累计仍为正但<b>单期已转负</b>，先排查是否大额预付款、季节性回款或一次性支出。", "cash_ratio": 0.48}, {"period": "2024-09-30", "publ": "2024-10-15", "type": "Q3累计", "revenue": 448.0, "net_profit": 57.0, "rev_yoy": 4.2, "np_yoy": 2.8, "rev_yoy_q": 3.1, "np_yoy_q": 2.2, "gross": 31.0, "net_margin": 12.72, "roe": 9.0, "eps": 0.57, "debt": 37.0, "div_ttm": 0.2, "ocf": 33.06, "ocf_q": 4.72, "ocf_q_base": null, "ocf_q_yoy": null, "ocf_yoy": null, "ocf_note": "演示数据：累计口径，单期为同财年差分", "cash_state": "偏弱", "cash_html": "<b>现金流判定 · <span style=\"color:var(--warn)\">偏弱</span></b>　经营现金流净流入 33.06 亿 CNY（累计口径），本期单期 4.72 亿。利润含金量仅 0.58 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。", "cash_ratio": 0.58}, {"period": "2024-06-30", "publ": "2024-07-15", "type": "H1累计", "revenue": 434.0, "net_profit": 54.5, "rev_yoy": 3.6, "np_yoy": 2.4, "rev_yoy_q": 2.8, "np_yoy_q": 2.0, "gross": 31.0, "net_margin": 12.56, "roe": 9.0, "eps": 0.55, "debt": 37.0, "div_ttm": 0.2, "ocf": 28.34, "ocf_q": -2.86, "ocf_q_base": null, "ocf_q_yoy": null, "ocf_yoy": null, "ocf_note": "演示数据：累计口径，单期为同财年差分", "cash_state": "偏弱", "cash_html": "<b>现金流判定 · <span style=\"color:var(--warn)\">偏弱</span></b>　经营现金流净流入 28.34 亿 CNY（累计口径），本期单期 -2.86 亿。利润含金量仅 0.52 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。注意：累计仍为正但<b>单期已转负</b>，先排查是否大额预付款、季节性回款或一次性支出。", "cash_ratio": 0.52}, {"period": "2024-03-31", "publ": "2024-04-15", "type": "Q1累计", "revenue": 420.0, "net_profit": 52.0, "rev_yoy": 3.0, "np_yoy": 2.0, "rev_yoy_q": 2.5, "np_yoy_q": 1.8, "gross": 31.0, "net_margin": 12.38, "roe": 9.0, "eps": 0.52, "debt": 37.0, "div_ttm": 0.2, "ocf": 31.2, "ocf_q": 31.2, "ocf_q_base": null, "ocf_q_yoy": null, "ocf_yoy": null, "ocf_note": "演示数据：累计口径，单期为同财年差分", "cash_state": "偏弱", "cash_html": "<b>现金流判定 · <span style=\"color:var(--warn)\">偏弱</span></b>　经营现金流净流入 31.20 亿 CNY（累计口径），本期单期 31.20 亿。利润含金量仅 0.60 倍：利润没有同步变成现金，需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。", "cash_ratio": 0.6}], "currency": "CNY", "code": "sh601857"};</script>
 <script>
 (function(){
   var D=window.__D__||{}, P=D.periods||[];
@@ -349,6 +363,17 @@ ul{margin:6px 0 0;padding-left:18px}li{margin:3px 0}
     if(yoy){ yoy.className='v '+(Number(p.np_yoy)>0?'up':(Number(p.np_yoy)<0?'down':'')); }
     var label=document.getElementById('period-label');
     if(label) label.textContent=p.period+' · 披露 '+(p.publ||'—');
+    // 经营现金流：数字与判定文案一起切换。判定规则在构建时已算好并放进 payload，
+    // 这里只换文字，不重算 —— 两套实现早晚会分叉。
+    function setAmt(id,v){ var el=document.getElementById(id); if(el) el.textContent=(v===null||v===undefined)?'—':fmt(v,2)+' 亿'; }
+    function setCash(id){ var el=document.getElementById(id); if(!el) return;
+      el.textContent = (p.cash_ratio!==null && p.cash_ratio!==undefined) ? p.cash_ratio.toFixed(2)+'×'
+        : (p.cash_state==='不适用' ? '不适用' : '—'); }
+    setAmt('k-ocf',p.ocf); setCash('k-cash');
+    setAmt('k-ocf-q',p.ocf_q); setCash('k-cash-ratio');
+    set('k-ocf-yoy',p.ocf_yoy,2,'%'); set('k-ocf-qyoy',p.ocf_q_yoy,2,'%');
+    setAmt('k-ocf-base',p.ocf_q_base);
+    var cv=document.getElementById('cash-verdict'); if(cv) cv.innerHTML=p.cash_html||'';
     renderTrend(idx);
   }
   var sel=document.getElementById('period-select');
