@@ -106,7 +106,7 @@ python scripts/recalc_buy_bands.py   --root <实例目录>   # 区间复算与�
 - 宏观卡必须分层标注 `period`（数据期）与 `published`（披露日）；中美口径不同（当期值+同比 vs 实际/预期/前值），只并排看方向，不画同一条曲线、不算差值。
 - 预期值缺失留空显示「—」，不填 0；取不到的指标标「未覆盖」并给 `reason`。
 - 新闻分三层：A 个股相关（关联代码命中白名单）、B 细分行业（本地字面匹配）、C 板块背景。**只有 A 类值得推送**。
-- 倒计时只认白名单事件，匹配不到显示「未覆盖」——**日历里经常没有你想等的那条**，这是正常状态，不要推算日期补上。
+- 倒计时只认白名单数据发布。**日历里经常没有你想等的那条**，这是正常状态：此时退到 `calendar.events[]` 里真实的下一事件，并标明「非数据发布（不推算）」；若连它也没有、或声明的那条已经过期，就写「已过期…待刷新」。**任何情况下都不推算日期，也不显示负数天数**。
 
 **深度研究对账**这块的定位要先说清：**本包不产报告，只消费报告。**
 
@@ -116,6 +116,24 @@ python scripts/recalc_buy_bands.py   --root <实例目录>   # 区间复算与�
 - 入口显示的来源名从 `state/research-checks.json` 的 `source_label` 读，**不写死在代码里**（不同人的研究来源不同）。
 - 没有报告的标的显示「未覆盖」并说明原因，不静默留空。
 - 报告里**不给目标价、不给买卖点**，避免和 `config/buy-bands.yaml` 的区间体系打架。
+
+### 可选模块：四层分工（论点 / 价格 / 执行 / 仓位）
+
+四个问题拆成四份文件，各有一个唯一真值来源。混在一份文件里，改一个会碰坏另一个：
+
+| 层 | 回答什么 | 文件 | 谁写 |
+|---|---|---|---|
+| 论点 | 为什么愿意长期持有 | `research/thesis-<主代码>.md` 的 front matter | 人工 |
+| 价格 | 多贵算便宜 | `config/buy-bands.yaml` | 人工定锚 + 脚本复算 |
+| 执行 | 到哪个价、买多少、什么条件下停 | `config/accumulate-plans.yaml` | 人工，脚本只读 |
+| 仓位 | 最多能持有多少 | `config/portfolio.yaml` | 人工 |
+
+- 两份新模板：`assets/templates/accumulate-plans.yaml.example`（执行计划）与 `assets/templates/thesis.md.example`（论点 front matter）。契约见 `references/thesis-contract.md`。
+- 两层都**默认关闭**：没有 `accumulate-plans.yaml`、或 `plans` 为空，建仓卡整块不渲染；没有 `thesis_file` 或文件不存在，论点卡不渲染。页面其余部分照常。
+- **执行参数不得写进 `buy-bands.yaml`**。那份文件被 `recalc_buy_bands.py` 审计「配置与复算是否一致」，档位价格是人工判断、公式算不出来，掺进去会让审计失真。
+- **「已触及」不等于「已推送」，更不等于「已成交」**。成交只认 `filled`；`state/dedupe.json` 的 `pushed` 是推送去重记录，不是成交记录，不得用来渲染「已执行」。
+- 三档合计超出本账户额度时，脚本会自己算差额并提示「须另议资金来源或账户」。**看板不自动放开额度**——自动放宽等于绕开集中度护栏。
+- 论点卡只显示标题、一句话与观察点状态，**正文不内联**。`observations[].status` 只有五个合法值；非法值按「未验证」显示并保留原值，不静默丢弃。
 
 ## 第 5 步：看板发起、Agent 执行（交互 A）
 
@@ -164,6 +182,7 @@ python scripts/recalc_buy_bands.py   --root <实例目录> --strict   # 不一�
 |---|---|
 | `references/pitfalls.md` | 动手取数或改脚本前，**最高价值** |
 | `references/research-contract.md` | 写深度研究报告、配置对账状态、想接入外部研究来源时 |
+| `references/thesis-contract.md` | 写投资论点、配置分批建仓计划、调四层分工边界时 |
 | `references/data-contract.md` | 定义快照字段、币种、置信度时 |
 | `references/methodology.md` | 计算买入区间、集中度护栏时 |
 | `references/scheduling.md` | 配置定时任务时 |

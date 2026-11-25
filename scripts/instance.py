@@ -278,6 +278,9 @@ TEMPLATE_MAP = {
     "journal.yaml.example": "journal.yaml",
     "macro.yaml.example": "macro.yaml",
     "industry-topics.yaml.example": "industry-topics.yaml",
+    # 执行层计划：模板里 plans 为空，实建后 demo 会用 assets/demo 的虚构计划覆盖。
+    # 放在 TEMPLATE_MAP 里是为了 demo→live 切换时能被模板覆盖回去，不留演示档位。
+    "accumulate-plans.yaml.example": "accumulate-plans.yaml",
 }
 
 
@@ -382,6 +385,15 @@ def main() -> None:
             "source": "demo-fixture", "as_of": DEMO_DATE,
             "note": "all numbers in this instance are fictional",
         })
+        # 四层分工的可选层：执行计划与论点放在 config/ 与 research/，不放进快照目录。
+        # 它们是人工维护的判断，不随行情刷新；放进 data/YYYY-MM/DD/ 会被误当成每日快照。
+        plans_src = DEMO / "accumulate-plans.yaml"
+        if plans_src.is_file():
+            shutil.copyfile(plans_src, root / "config" / "accumulate-plans.yaml")
+        research = root / "research"
+        research.mkdir(parents=True, exist_ok=True)
+        for f in sorted(DEMO.glob("thesis-*.md")):
+            shutil.copyfile(f, research / f.name)
         # Optional research module: a fictional report + its check state, so the
         # per-stock page has something to reconcile against. Dropping the file
         # from reports/ removes the whole card again.

@@ -1,0 +1,55 @@
+---
+# 投资论点 · 模板
+#
+# 看板只读上面这段 front matter（标题 / 一句话 / 观察点状态），**正文不内联**。
+# 理由：看板是状态面板不是阅读器；正文留在文件里按版本追溯，避免同一段话维护两份。
+#
+# 分工边界（详见 references/thesis-contract.md）：
+#   本文件回答「为什么愿意长期持有」；
+#   价格看 config/buy-bands.yaml，执行看 config/accumulate-plans.yaml，
+#   仓位上限看 config/portfolio.yaml。论点成立 ≠ 现在是买点。
+#
+# observations.status 只有五个合法值：pending / watching / confirmed / partial / refuted
+# 状态由人工或明确授权的会话在每期财报后更新，脚本不自动判定。
+id: TH-YYYYMMDD-01
+code: sh600000
+name: 示例标的
+title: 一句话写清这个论点的独特性，不要写成「看好某某行业」
+created: YYYY-MM-DD
+status: 论证中
+one_liner: >-
+  把论点压到一句话：什么能力、解决什么问题、市场当前在定价什么、又漏掉了什么。
+  如果这句话写不出来，说明论点还没成形，先别建仓。
+observations:
+  - id: O1
+    name: 第一个可核对的观察点
+    check: 用什么指标、在哪份披露里核对；写成「能查到的事实」，不写「感觉」
+    due: FY2026 Q4（约 2027-03）
+    status: pending
+  - id: O2
+    name: 第二个观察点
+    check: 同上
+    due: FY2026 Q4（约 2027-03）
+    status: watching
+---
+
+# 标题与 front matter 的 title 保持一致
+
+## 一、论点
+
+写清楚三件事：论点的内核是什么、它依赖的前提是什么、这些前提能不能被证伪。
+
+**不要**把股价走势当成论据。跌了不等于论点更成立。
+
+## 二、反论
+
+主动写清最强的反对意见，以及它在什么条件下会赢。没有反论一节的论点，通常是自我说服。
+
+## 三、观察点如何更新
+
+每期财报后只改 front matter 里对应 `status`，不改历史正文。要推翻旧判断就新增一节写明
+「YYYY-MM-DD 起改判，原因是 X」，保留旧的判断痕迹——这是复盘时唯一能看出自己怎么错的材料。
+
+## 四、边界
+
+写清哪些是个人判断、哪些是公开数据。两者混在一起，事后无法归因。

@@ -1,0 +1,55 @@
+# 分批建仓执行计划（accumulate plans）· 模板
+#
+# 四层分工（详见 references/thesis-contract.md）：
+#   论点 research/thesis-<代码>.md      —— 为什么买（人工维护，脚本只读 front matter）
+#   价格 config/buy-bands.yaml          —— 多贵算便宜（脚本复算，recalc_buy_bands.py 审计）
+#   执行 config/accumulate-plans.yaml   —— 到哪个价、买多少、什么条件下停（本文件）
+#   仓位 config/portfolio.yaml          —— 当前集中度上限与豁免（额度唯一真值）
+#
+# 为什么单独一份文件而不并进 buy-bands：
+#   buy-bands 被 recalc_buy_bands.py 审计「配置与复算是否一致」。掺入执行参数会让
+#   那条审计失真——档位价格本来就该是人工判断，复算脚本算不出来，也不该算。
+#
+# 六条纪律：
+# 1. 本文件只由人工或用户明确授权的会话修改，脚本只读
+# 2. 档位价格是「触发价」（现价 ≤ 该价即视为触及），不是目标价预测
+# 3. 到价不等于买点：confirmation 必须全部满足，invalidation 必须一条未触发
+# 4. filled 只记实际成交。未成交不得写「已执行」，也不得据此改 portfolio.yaml
+# 5. 额度由 portfolio.yaml 决定。三档合计超出额度时看板只提示冲突，不自动放开
+# 6. 触发时点只认收盘档，盘中插针、盘前参考价都不算
+#
+# 字段说明（照抄结构新增一条即可，脚本对缺字段是「整条丢弃」，不会猜默认价）：
+#
+#   plans:
+#     - code: sh600000              # 主代码，与 watchlist / buy-bands 一致
+#       name: 示例标的
+#       currency: CNY               # 交易币种，不是记账本位币
+#       lot_size: 100               # 整手，股数必须是它的整数倍
+#       status: active              # active / paused / closed
+#       thesis_id: TH-YYYYMMDD-01   # 论点编号，纯引用
+#       thesis_file: research/thesis-sh600000.md
+#       base_price: 0               # 仅作「距基准多远」的参照，不参与档位计算
+#       base_as_of: YYYY-MM-DD 收盘
+#       tiers:
+#         - tier: 1
+#           price: 0.00             # 触发价
+#           shares: <整手倍数>       # 本档股数
+#           label: 不错过            # 不错过 / 主力档 / 赔率档，自定义
+#           rationale: 为什么是这个价、这个量
+#       quota:
+#         account_scope: 本账户
+#         max_shares: <额度股数>     # 必须与 portfolio.yaml 的豁免额度同源
+#         source: portfolio.yaml › concentration_limit.exemptions[<code>]
+#         note: 超额时须另议资金来源或账户，不由看板自动放开
+#       confirmation:               # 全部满足才算买点
+#         - 收盘价确认，不用盘中价与插针低点
+#         - 当日无放量杀跌
+#       invalidation:               # 任一触发即停，不纠正为「更便宜」
+#         - 什么情况说明论点破了
+#       odds:
+#         target_price: 0           # 情景价，不是预测
+#         downside_price: 0         # 下行参照
+#       filled: []                  # 只有真实成交才往里加
+version: 1
+plans:
+  []

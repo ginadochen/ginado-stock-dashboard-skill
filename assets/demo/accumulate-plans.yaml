@@ -1,0 +1,67 @@
+# 分批建仓执行计划 · 演示数据（全部虚构）
+#
+# 这是 demo fixture：标的、价位、股数、额度均为虚构值，与任何真实证券或账户无关。
+# 生产实例应参照 assets/templates/accumulate-plans.yaml.example 自建。
+version: 1
+created: 2026-01-05
+updated: 2026-01-05
+
+plans:
+  - code: hk00005
+    name: 示例银行-H
+    currency: HKD
+    lot_size: 100
+    thesis_id: TH-20260105-01
+    thesis_file: research/thesis-hk00005.md
+    status: active
+    status_note: |-
+      演示：第 1 档（80.00）现价已触及，但四条确认条件未全部成立（演示值为放量下跌），
+      故只显示「已触及」，filled 为空——到价不等于买点，也不等于成交。
+      第 2、3 档未触及。
+    base_price: 78.50
+    base_as_of: 2026-01-05 收盘
+
+    tiers:
+      - tier: 1
+        price: 80.0
+        shares: 100
+        label: 不错过
+        rationale: 演示：略高于现价的浅档，用来展示「已触及但确认未成立」的状态
+      - tier: 2
+        price: 74.5
+        shares: 100
+        label: 主力档
+        rationale: 演示：落在可接受带中部，赔率比浅档好一档
+      - tier: 3
+        price: 70.0
+        shares: 100
+        label: 赔率档
+        rationale: 演示：贴近带下沿，赔率最高但也最需要基本面证据
+
+    # 演示：本账户自设额度 200 股，三档合计 300 股 → 故意造出额度冲突。
+    # 冲突不由看板自动放开，也不改 portfolio.yaml。
+    quota:
+      account_scope: 本账户
+      max_shares: 200
+      source: 本账户自设额度（演示值；集中度上限另见 portfolio.yaml）
+      note: 三档合计超出本账户额度，第 3 档须另议资金来源或账户，不自动放开
+
+    confirmation:
+      - 收盘价确认，不用盘中价与插针低点
+      - 当日无放量杀跌（成交量不显著高于近 20 日均量）
+      - 触发时点为交易日收盘档，非盘前集合竞价、非午休
+      - 区间未处于换锚空窗
+
+    invalidation:
+      - 演示：净息差连续两季收缩且无对冲口径 → 论点降级，停第 3 档
+      - 演示：分红政策下调 → 红利逻辑失效，停新增
+      - 演示：不良率跳升且拨备覆盖率下降 → 只保留底仓
+
+    odds:
+      target_price: 95
+      target_note: 演示：情景价，不是目标价预测
+      downside_price: 68
+      downside_note: 演示：下行参照，用于算赔率
+
+    filled: []
+    note: 本表是「价格触发后该做什么」的执行单；摊薄只改账面成本，不改变盈利能力

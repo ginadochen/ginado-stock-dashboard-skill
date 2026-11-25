@@ -206,3 +206,18 @@
 ## 演示数据
 
 `demo` 模式的快照 `source` 必须是 `demo-fixture`，并在实例 `config/instance.yaml` 里带 `mode: demo`。所有虚构数字要明显不真实（整圆数值），页面常驻「演示数据」横幅。`privacy_check.py` 会识别该标记。
+
+## 非快照的人工配置契约
+
+快照是「取回来的事实」，下面两份是「人写的判断」，**都不进 `data/YYYY-MM/`**——放进去会被误当成每日快照。
+
+| 文件 | 字段契约 | 看板怎么用 |
+|---|---|---|
+| `config/accumulate-plans.yaml` | `plans[]`：`code` / `currency` / `lot_size` / `thesis_id` / `thesis_file` / `tiers[]`（`tier`/`price`/`shares`/`label`/`rationale`）/ `quota` / `confirmation[]` / `invalidation[]` / `odds` / `filled[]` | 分批建仓卡。缺 `code` 或 `tiers` 整条丢弃；`tiers` 某条缺 `price` 丢那一档 |
+| `research/thesis-<主代码>.md` | YAML front matter：`id` / `code` / `name` / `title` / `one_liner` / `created` / `status` / `observations[]`（`id`/`name`/`check`/`due`/`status`） | 论点卡。只读 front matter，正文不内联 |
+
+- `tiers[].price` 是**触发价**（现价 ≤ 该价即视为触及），不是目标价。
+- `filled[]` 是唯一的成交记录来源；`state/dedupe.json` 的 `pushed` 只是推送去重，不得当成交。
+- 两份文件缺失或解析失败都只让对应卡片消失，**不得让构建失败**。
+- 完整说明见 `references/thesis-contract.md`。
+

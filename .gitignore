@@ -48,6 +48,8 @@ __pycache__/
 *.yml
 !*.example
 !*.yaml.example
+# 演示用的执行计划 fixture（虚构档位），结构同 config/accumulate-plans.yaml
+!assets/demo/accumulate-plans.yaml
 !/.github/workflows/*.yml
 !/.github/workflows/*.yaml
 *.json

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from common import (
     add_root_arg, require_root, resolve_root, instance_paths, load_yaml, load_json,
-    latest_snapshot_with, esc, num, signed, cls, now_iso,
+    latest_snapshot_with, esc, num, signed, cls, now_iso, mini_yaml_load,
     DISCLAIMER_FULL,
 )
 
@@ -225,6 +225,21 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 .card.sec-toggle summary h2{display:inline;margin:0;font-size:15px;font-weight:620;color:var(--text)}
 .card.sec-toggle summary .hint{margin-left:auto;font-size:11px;color:var(--text-3)}
 .card.sec-toggle .collapse-body{padding:0 20px 17px}
+/* 分批建仓档位（执行层）：三档并排，已触及的档位换色描边 */
+.tiers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.tier{background:var(--panel-2);border:1px solid var(--border);border-radius:11px;
+  padding:14px 15px;position:relative}
+.tier::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:2px;
+  border-radius:2px;background:var(--accent);opacity:.6}
+.tier .tno{font-size:10.5px;color:var(--text-3);letter-spacing:.06em}
+.tier .tprice{font-size:23px;font-weight:620;letter-spacing:-.02em;margin:4px 0 8px}
+.tier .tline{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;
+  color:var(--text-2);padding:2px 0}
+.tier .tline b{color:var(--text);font-weight:600;text-align:right}
+.tier.reached{border-color:var(--warn)}
+.tier.reached::before{background:var(--warn);opacity:1}
+.tier.reached .tno{color:var(--warn)}
+@media(max-width:820px){.tiers{grid-template-columns:1fr}}
 @media(max-width:980px){.macro-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:640px){.macro-grid{grid-template-columns:1fr}}
 """
@@ -407,6 +422,123 @@ def cash_cell(c):
 
 def badge(text, kind=""):
     return f'<span class="badge {kind}">{esc(text)}</span>'
+
+
+# ---------------------------------------------------------------------------
+# 四层分工的可选层：执行计划（accumulate-plans）与投资论点（thesis front matter）
+# 两者都缺省可运行：解析失败 / 字段不全一律跳过整卡，绝不猜默认值。
+# 契约见 references/thesis-contract.md。
+# ---------------------------------------------------------------------------
+def load_accumulate_plans(config_dir: Path):
+    """执行层计划（可选）。返回 None 表示「整卡不渲染」。
+
+    容错比生产端更严一档：``tiers`` 里任一条缺 ``price`` 就丢那一档，全部缺则丢整条计划。
+    理由：档位价格是人工判断，脚本算不出来，猜一个默认价等于替用户下单。
+    """
+    p = config_dir / "accumulate-plans.yaml"
+    if not p.is_file():
+        return None
+    try:
+        d = load_yaml(p)
+    except Exception:
+        return None
+    plans = []
+    for x in as_list(d.get("plans")):
+        x = as_dict(x)
+        if not x.get("code"):
+            continue
+        tiers = []
+        for t in as_list(x.get("tiers")):
+            t = as_dict(t)
+            try:
+                price = float(t.get("price"))
+            except (TypeError, ValueError):
+                continue
+            tiers.append({**t, "price": price})
+        if not tiers:
+            continue
+        plans.append({**x, "tiers": tiers})
+    if not plans:
+        return None
+    return {"plans": plans, "updated": d.get("updated") or d.get("created")}
+
+
+def load_thesis(root: Path, rel_path):
+    """只读 ``research/*.md`` 的 YAML front matter（标题 / 一句话 / 观察点状态）。
+
+    正文不进看板：看板是状态面板，不是阅读器；正文留在文件里按版本追溯，
+    否则同一段话要维护两份，早晚不一致。
+    """
+    if not rel_path:
+        return None
+    p = root / str(rel_path)
+    if not p.is_file():
+        return None
+    try:
+        txt = p.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    if not txt.startswith("---"):
+        return None
+    parts = txt.split("---", 2)
+    if len(parts) < 3:
+        return None
+    try:
+        meta = mini_yaml_load(parts[1])
+    except Exception:
+        return None
+    return meta if isinstance(meta, dict) else None
+
+
+THESIS_STATUS = {"pending": ("未验证", "gap"), "watching": ("验证中", "mid"),
+                 "confirmed": ("已验证", "low"), "partial": ("部分成立", "mid"),
+                 "refuted": ("已证伪", "hot")}
+
+
+def tier_odds(tier_price, odds):
+    """赔率 =（目标/触发 − 1）/（1 − 下行/触发）。
+
+    两条护栏缺一不可，否则会印出一个看起来很好看的假数字：
+    - 下行参照已在买点之上（分母 ≤ 0）→ 直接说明，不输出负数或 inf
+    - 分母 < 5% → 显示 ">10 : 1"。此时比率对下行价极其敏感，算出 30:1 是参照失效
+    """
+    try:
+        tp = float(tier_price)
+        up_to = float((odds or {}).get("target_price"))
+        dn_to = float((odds or {}).get("downside_price"))
+    except (TypeError, ValueError):
+        return "—"
+    if tp <= 0:
+        return "—"
+    up = up_to / tp - 1
+    dn = 1 - dn_to / tp
+    if dn <= 0:
+        return "下行参照已在买点之上"
+    if dn < 0.05:
+        return "&gt;10 : 1"
+    return f"{up / dn:.1f} : 1"
+
+
+def quota_conflict(plan):
+    """三档合计股数超出本账户额度时，返回 (超出股数, 合计, 额度)，否则 None。
+
+    由脚本派生而不是让用户手写 note：手写的额度提示会在改档位时忘改，
+    于是页面显示的和实际不符。**只提示，不放开**——自动放宽额度等于绕开集中度护栏。
+    """
+    q = as_dict((plan or {}).get("quota"))
+    try:
+        cap = int(q.get("max_shares"))
+    except (TypeError, ValueError):
+        return None
+    total = 0
+    for t in as_list((plan or {}).get("tiers")):
+        try:
+            total += int(as_dict(t).get("shares"))
+        except (TypeError, ValueError):
+            continue
+    if total > cap:
+        return total - cap, total, cap
+    return None
 
 
 # ---------------------------------------------------------------------------
@@ -679,6 +811,11 @@ def build(root: Path) -> str:
     ar = load_yaml(P["config"] / "alert-rules.yaml")
     peers = load_yaml(P["config"] / "peers.yaml")
     journal = load_yaml(P["config"] / "journal.yaml")
+    # 四层分工的可选层：执行计划与论点。缺任一都只是少一张卡，不影响其余区块。
+    plans_cfg = load_accumulate_plans(P["config"])
+    _thesis_rel = next((p.get("thesis_file") for p in ((plans_cfg or {}).get("plans") or [])
+                        if p.get("thesis_file")), None)
+    thesis = load_thesis(root, _thesis_rel)
 
     mode = str(inst.get("mode", "demo"))
     is_demo = mode != "live"
@@ -972,6 +1109,133 @@ def build(root: Path) -> str:
              '被动越线只标红并停止提示补仓，不提示减仓。</div>')
     h.append('</section>')
 
+    # ---------- 分批建仓计划（执行层 · 与买入区间分离） ----------
+    # buy-bands 回答「多贵算便宜」，本卡回答「到哪个价、买多少、什么条件下停」。
+    # 混在一份文件里会让两套口径互相污染：区间被 recalc_buy_bands.py 审计，
+    # 执行参数是人工判断，审计脚本算不出来也不该算。
+    if plans_cfg:
+        for _plan in plans_cfg["plans"]:
+            _pc = str(_plan.get("code"))
+            _pq = as_dict(q.get(_pc))
+            _px = _pq.get("price")
+            _cur = str(_plan.get("currency") or _pq.get("trade_currency") or "CNY")
+            _od = as_dict(_plan.get("odds"))
+            _qn = as_dict(_plan.get("quota"))
+            h.append(f'<section class="card" id="accumulate-{esc(_pc)}"><div class="card-head">'
+                     f'<h2>分批建仓计划 · {esc(_plan.get("name") or _pc)}</h2>'
+                     f'<span class="hint">{esc(_pc)} · 执行层，买入区间见 buy-bands</span></div>')
+            _base_txt = num(_plan.get("base_price"))
+            h.append(f'<div class="notice"><b>现价 {num(_px)} {esc(_cur)}</b>（{esc(as_of)}）'
+                     f'　基准价 {_base_txt} {esc(_cur)}'
+                     f'（{esc(str(_plan.get("base_as_of") or "—"))}）'
+                     + (f'　{esc(str(_plan.get("status_note")))}' if _plan.get("status_note") else '')
+                     + '</div>')
+            h.append('<div class="tiers">')
+            for _t in _plan["tiers"]:
+                _tp = float(_t["price"])
+                try:
+                    _sh = int(_t.get("shares"))
+                except (TypeError, ValueError):
+                    _sh = None
+                if not isinstance(_px, (int, float)):
+                    _dist, _hot = "—", False
+                elif _px <= _tp:
+                    # 「已触及」只按价格判定：既不代表已推送，也不代表已成交。
+                    _dist, _hot = "已触及", True
+                else:
+                    _dist, _hot = f"需再跌 {(1 - _tp / _px) * 100:.2f}%", False
+                h.append(f'<div class="tier{" reached" if _hot else ""}">'
+                         f'<div class="tno">第 {esc(_t.get("tier"))} 档 · '
+                         f'{esc(str(_t.get("label") or ""))}</div>'
+                         f'<div class="tprice num">{num(_tp)}</div>'
+                         f'<div class="tline"><span>触发条件</span><b class="num">≤ {num(_tp)}</b></div>'
+                         f'<div class="tline"><span>本档股数</span>'
+                         f'<b class="num">{_sh if _sh is not None else "—"} 股</b></div>'
+                         f'<div class="tline"><span>距现价</span><b>{_dist}</b></div>'
+                         f'<div class="tline"><span>赔率（至 '
+                         f'{num(_od.get("target_price"), 0) if isinstance(_od.get("target_price"), (int, float)) else "—"}'
+                         f' / 至 '
+                         f'{num(_od.get("downside_price"), 0) if isinstance(_od.get("downside_price"), (int, float)) else "—"}'
+                         f'）</span><b class="num">{tier_odds(_tp, _od)}</b></div>'
+                         f'<div class="cell-sub" style="margin-top:8px">'
+                         f'{esc(str(_t.get("rationale") or ""))}</div></div>')
+            h.append('</div>')
+            if _qn:
+                _cap = _qn.get("max_shares")
+                h.append(f'<div class="notice"><b>额度</b>　'
+                         f'{esc(str(_qn.get("account_scope") or "本账户"))}'
+                         f'最多 <b>{_cap if _cap is not None else "—"} 股</b>'
+                         f'（来源 {esc(str(_qn.get("source") or "—"))}）。'
+                         f'{esc(str(_qn.get("note") or ""))}</div>')
+                _cf2 = quota_conflict(_plan)
+                if _cf2:
+                    _over, _total, _cap_i = _cf2
+                    h.append(f'<div class="notice" style="border-color:var(--warn)">'
+                             f'<b style="color:var(--warn)">额度冲突</b>　三档合计 '
+                             f'<b>{_total} 股</b> 超出本账户额度 <b>{_cap_i} 股</b>，'
+                             f'差额 <b>{_over} 股</b>。'
+                             '须另议资金来源或账户，<b>看板不会自动放开额度</b>'
+                             '——自动放宽等于绕开集中度护栏。差额由脚本派生，'
+                             '不依赖本文件里手写的说明。</div>')
+            _cf = [str(x) for x in as_list(_plan.get("confirmation"))]
+            if _cf:
+                h.append('<div class="notice"><b>确认条件（全部满足才算买点）</b>　'
+                         + '　'.join(f'{_i}. {esc(x)}' for _i, x in enumerate(_cf, 1)) + '</div>')
+            _iv = [str(x) for x in as_list(_plan.get("invalidation"))]
+            if _iv:
+                h.append('<div class="notice"><b>失效条件（任一触发即停，不纠正为「更便宜」）</b>　'
+                         + '　'.join(f'{_i}. {esc(x)}' for _i, x in enumerate(_iv, 1)) + '</div>')
+            _filled = as_list(_plan.get("filled"))
+            h.append(f'<div class="src">来源：<span class="mono">config/accumulate-plans.yaml</span>'
+                     '（人工维护，脚本只读）；论点 '
+                     f'{esc(str(_plan.get("thesis_id") or "—"))} → '
+                     f'<span class="mono">{esc(str(_plan.get("thesis_file") or "—"))}</span>。'
+                     '档位「已触及」只按价格判定，<b>不代表已推送、也不代表已成交</b>；'
+                     f'已成交记录 {len(_filled)} 笔（只有真实成交才计入 filled）。'
+                     '本卡不是价位预测；摊薄只改账面成本，不改变盈利能力。</div>')
+            h.append('</section>')
+
+    # ---------- 投资论点（常驻在交易日记之前） ----------
+    # 持有理由只存在于对话里，两周后就找不到了。这里只放标题、一句话与观察点状态，
+    # 正文留在 research/*.md：看板是状态面板，不是阅读器。
+    if thesis:
+        _obs = [o for o in as_list(thesis.get("observations")) if isinstance(o, dict)]
+        h.append(f'<section class="card" id="thesis-{esc(str(thesis.get("code") or ""))}">'
+                 '<div class="card-head">'
+                 f'<h2>投资论点 · {esc(str(thesis.get("name") or thesis.get("code") or ""))}</h2>'
+                 f'<span class="hint">{esc(str(thesis.get("id") or ""))} · '
+                 '论点 ↔ 价格 ↔ 执行 ↔ 仓位 四层分开</span></div>')
+        h.append(f'<div class="notice"><b>{esc(str(thesis.get("title") or ""))}</b><br>'
+                 f'{esc(str(thesis.get("one_liner") or ""))}</div>')
+        if _obs:
+            h.append('<div style="overflow-x:auto"><table><thead><tr>'
+                     '<th>观察点</th><th>核对指标</th><th>核对时点</th><th>状态</th>'
+                     '</tr></thead><tbody>')
+            for o in _obs:
+                _st_raw = str(o.get("status") or "pending")
+                # 非法状态按「未验证」显示并保留原文，不静默丢弃：
+                # 静默丢弃会让人以为观察点不存在。
+                _t, _lv = THESIS_STATUS.get(_st_raw, ("未验证", "gap"))
+                _t_txt = _t if _st_raw in THESIS_STATUS else f"{_t}（原值 {_st_raw}）"
+                h.append(f'<tr><td><b>{esc(str(o.get("id") or ""))}</b> '
+                         f'{esc(str(o.get("name") or ""))}</td>'
+                         f'<td>{esc(str(o.get("check") or ""))}</td>'
+                         f'<td class="mono">{esc(str(o.get("due") or "—"))}</td>'
+                         f'<td>{badge(_t_txt, _lv)}</td></tr>')
+            h.append('</tbody></table></div>')
+        h.append('<div class="notice"><b>为什么单列一张卡</b>　持有理由只存在于对话里，'
+                 '两周后就找不到了。看板只显示标题、一句话与观察点状态，正文在 '
+                 f'<span class="mono">{esc(str(_thesis_rel or ""))}</span>。'
+                 '观察点状态写在文件 front matter，由人工或明确授权的会话在每期财报后更新，'
+                 '<b>脚本不自动判定</b>。</div>')
+        h.append(f'<div class="src">论点状态：{esc(str(thesis.get("status") or "—"))}；'
+                 f'建立 {esc(str(thesis.get("created") or "—"))}。'
+                 '论点成立只说明「愿意长期持有」，不构成价格上的买入建议——'
+                 '价格看 config/buy-bands.yaml，执行看 config/accumulate-plans.yaml，'
+                 '仓位上限看 config/portfolio.yaml。契约见 '
+                 '<span class="mono">references/thesis-contract.md</span>。</div>')
+        h.append('</section>')
+
     # ---------- watchlist table ----------
     h.append('<section class="card"><div class="card-head"><h2>观察池 · 可接受价格带</h2>'
              '<span class="hint">当前可接受价格带 + 估值偏贵程度，非目标价预测</span></div>')
@@ -1216,6 +1480,26 @@ def self_test() -> None:
     for token in ("localStorage.setItem('cr-", "location.href", "history.pushState"):
         assert token not in JS, f"form persistence leak: {token}"
     assert "{{" not in CSS
+    # --- 赔率护栏：三条边界必须都成立，否则会印出一个好看的假数字 ---
+    odds = {"target_price": 95, "downside_price": 68}
+    assert tier_odds(80, odds) == "1.2 : 1", tier_odds(80, odds)
+    # 分母 <5%：比率对下行价极敏感，算出来是 12.5:1 这类失真值 → 必须收口
+    assert tier_odds(70, odds) == "&gt;10 : 1", tier_odds(70, odds)
+    # 下行参照在买点之上：不能输出负数赔率
+    assert tier_odds(60, odds) == "下行参照已在买点之上", tier_odds(60, odds)
+    assert tier_odds(0, odds) == "—" and tier_odds(80, {}) == "—"
+    # --- 额度冲突必须由脚本派生，且只提示不放开 ---
+    assert quota_conflict({"quota": {"max_shares": 200},
+                           "tiers": [{"shares": 100}, {"shares": 100}, {"shares": 100}]}) \
+        == (100, 300, 200)
+    assert quota_conflict({"quota": {"max_shares": 300},
+                           "tiers": [{"shares": 100}, {"shares": 100}, {"shares": 100}]}) is None
+    assert quota_conflict({"tiers": [{"shares": 100}]}) is None      # 无 quota → 不提示
+    assert quota_conflict({"quota": {}, "tiers": [{"shares": 100}]}) is None
+    # --- 论点状态：五个合法值 + 非法值不静默丢弃 ---
+    for k in ("pending", "watching", "confirmed", "partial", "refuted"):
+        assert k in THESIS_STATUS
+    assert "pending" in THESIS_STATUS and THESIS_STATUS["refuted"][0] == "已证伪"
     print("build_dashboard.py self-test OK")
 
 
