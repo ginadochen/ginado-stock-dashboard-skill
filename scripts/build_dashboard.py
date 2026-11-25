@@ -387,6 +387,24 @@ def parse_band(v):
     return None
 
 
+def cash_cell(c):
+    """现金含量单元格：经营现金流 ÷ 归母净利（取最新报告期）。
+
+    分子分母同币种，比率币种中性，可跨市场横比。净利为负时标「不适用」，
+    缺快照标「—」——不用 0 或空字符串冒充。
+    """
+    c = c or {}
+    st = c.get("state")
+    if st == "na":
+        return '<td class="num" title="归母净利为负，含金量比率无经济含义">不适用</td>'
+    if st != "ok":
+        return '<td class="num" title="未取到经营现金流">—</td>'
+    r = c["ratio"]
+    color = "var(--ok)" if r >= 1 else ("var(--warn)" if r < 0.7 else "var(--text-2)")
+    tip = f'{c["period"]} {c["type"]}：经营现金流 {c["ocf"]:,.2f} 亿 {c["cur"]} ÷ 归母净利'
+    return f'<td class="num" style="color:{color}" title="{esc(tip)}">{r:.2f}×</td>'
+
+
 def badge(text, kind=""):
     return f'<span class="badge {kind}">{esc(text)}</span>'
 
@@ -622,6 +640,24 @@ def build(root: Path) -> str:
 
     codes = as_list(wl.get("codes"))
     bands = as_dict(bb.get("bands"))
+    _earn = as_dict(snap["earnings"].get("financials"))
+
+    def _cash_of(code: str):
+        """最新报告期的现金含量。periods 在快照里是旧→新，故取 [-1]。"""
+        f = as_dict(_earn.get(code))
+        ps = as_list(f.get("periods"))
+        if not ps:
+            return {"state": "missing"}
+        p = as_dict(ps[-1])
+        ocf, np_ = p.get("ocf"), p.get("net_profit")
+        if ocf is None:
+            return {"state": "missing"}
+        base = {"ocf": float(ocf), "period": p.get("period"),
+                "type": p.get("type"), "cur": f.get("currency")}
+        if not (isinstance(np_, (int, float)) and np_ > 0):
+            return dict(base, state="na")
+        return dict(base, state="ok", ratio=float(ocf) / float(np_))
+
     account = as_dict(pf.get("account"))
     holds = as_list(pf.get("holdings"))
     conc = as_dict(pf.get("concentration_limit"))
@@ -786,11 +822,15 @@ def build(root: Path) -> str:
         pnl_pct = (price / float(cost) - 1) * 100 if cost else 0
         be = (float(cost) / float(price) - 1) * 100 if price else 0
         h.append('<div class="pos-grid">')
+        _c0 = _cash_of(code)
+        _ocf_txt = (f'{_c0["ocf"]:,.2f} 亿' if _c0.get("ocf") is not None
+                    else ("不适用" if _c0["state"] == "na" else "—"))
         for k, v, c in [
             ("持股", f"{num(shares, 0)} 股", ""),
             ("成本价", f"{num(cost)} {ccy}", ""),
             ("现价", f"{num(price)} {ccy}", ""),
             ("市值", f"{num(mv)} {display_ccy}", ""),
+            ("经营现金流", _ocf_txt, ""),
         ]:
             h.append(f'<div class="pos-cell"><div class="k">{k}</div><div class="v">{v}</div></div>')
         h.append('</div>')
@@ -852,8 +892,8 @@ def build(root: Path) -> str:
              '<span class="hint">当前可接受价格带 + 估值偏贵程度，非目标价预测</span></div>')
     h.append('<div style="overflow-x:auto"><table><thead><tr>'
              '<th>标的</th><th class="num">现价</th><th class="num">今日</th>'
-             '<th>偏贵程度</th><th class="num">可接受带</th><th class="num">年内</th>'
-             '<th>财报</th></tr></thead><tbody>')
+             '<th>偏贵程度</th><th class="num">可接受带</th><th class="num">现金含量</th>'
+             '<th class="num">年内</th><th>财报</th></tr></thead><tbody>')
     for c in codes:
         key = str(c.get("primary", ""))
         qq = as_dict(q.get(key))
@@ -875,6 +915,7 @@ def build(root: Path) -> str:
         h.append(f'<td class="num mono {cls(qq.get("chg_pct"))}">{signed(qq.get("chg_pct"))}%</td>')
         h.append(f'<td>{esc(b.get("expensiveness", "—"))}</td>')
         h.append(f'<td class="num mono">{band_txt}</td>')
+        h.append(cash_cell(_cash_of(key)))
         h.append(f'<td class="num mono {cls(qq.get("chg_ytd"))}">{signed(qq.get("chg_ytd"))}%</td>')
         h.append(f'<td><a class="detail-link" href="stocks/{esc(key)}.html">财报详情 →</a></td>')
         h.append('</tr>')

@@ -81,10 +81,11 @@
   limitations: [ ... ],
   financials: {
     "<主代码>": {
-      name, currency, periods: [
+      name, currency, ocf_source, periods: [
         { period, publ, type, revenue, net_profit,
           rev_yoy, np_yoy, rev_yoy_q, np_yoy_q,
-          gross, net_margin, roe, eps, debt, div_ttm }
+          gross, net_margin, roe, eps, debt, div_ttm,
+          ocf, ocf_q, ocf_yoy, ocf_q_yoy, ocf_q_base }
       ] } },
   valuation_snapshot: {...},
   peers: { "<主代码>": [ {code, name, revenue, net_profit, gross, roe, pe, pb} ] },
@@ -95,7 +96,27 @@
 - 金额单位统一「亿元（**本币**）」。`currency` 每个标的独立字段。
 - **A 股 CNY 与港股 HKD 分开存**；跨市场同业横比只比毛利率、增速、ROE、PE/PB 等**比率**，不比绝对金额。
 - 报告期按自然年季度对齐；A 股 Q3 与港股 H1 的周期差必须标注。
-- 近 8 季不足时按实际期数，不补零、不编造；管理层措辞/指引、经营现金流、分部数据若无结构化字段，标「未覆盖」。
+- 近 8 季不足时按实际期数，不补零、不编造；管理层措辞/指引、分部数据若无结构化字段，标「未覆盖」。
+
+#### 经营现金流口径（强制）
+
+| 字段 | 含义 | 缺失处理 |
+|---|---|---|
+| `ocf` | 本期**累计**经营活动现金流净额，与序列同币种 | 留 `null`，**不填 0** |
+| `ocf_q` | 本期**单期** = 本期累计 − **同财年**上一披露期累计；财年首个披露期（A 股 Q1 / 港股 H1）取累计本身 | 无同年上期留 `null`，页面标「—」 |
+| `ocf_yoy` | 累计同比 % | `null` |
+| `ocf_q_yoy` | 单期同比 % | `null`，且不参与「偏弱」判定 |
+| `ocf_q_base` | 上年同期单期值，用于判断同比分母正负 | `null` |
+| `ocf_note`（每期，可选） | 该期口径备注，例如「港股 HKD 各期汇率未模拟，同比仅示意」 | 可省略 |
+| `ocf_source`（组级） | 取数来源与口径说明 | 必填 |
+
+三条硬禁止：
+
+1. **禁止把累计当单季**。没有同年上期就留 `null`。累计值顶替单期会让「单期同比」出现无意义的天文数字。
+2. **禁止跨财年相减**。4 月–次年 3 月财年（如部分中概股）与自然年 H1 不同期。
+3. **港股 HKD 序列禁止跨期相减**。港股财务接口的 HKD 值是**按各期当期汇率**折算的，直接相减会把持平算成增长。港股同比一律按公告原币计算并在 `ocf_source` 标注。
+
+含金量 = `ocf ÷ net_profit`（分子分母同币种，比率币种中性，可跨市场横比）；净利 ≤ 0 时标「不适用」，不显示负数比率。
 
 ## 可选模块快照（宏观 / 新闻）
 

@@ -7,7 +7,7 @@
   "calibration_note": "demo: 财报数字为各报告期历史值，行情估值为 demo 快照时点",
   "limitations": [
     "demo: 管理层措辞/指引变化未覆盖",
-    "demo: 经营现金流与分部数据无结构化字段，标未覆盖",
+    "demo: 分部数据无结构化字段，标未覆盖",
     "demo: 一致预期为平台测算值示例，机构数为 0",
     "demo: 港股与 A 股报告周期不对齐，已标注周期差"
   ],
@@ -21,7 +21,7 @@
         {
           "period": "2024-03-31",
           "publ": "2024-04-15",
-          "type": "FY",
+          "type": "Q1累计",
           "revenue": 300.0,
           "net_profit": 40.0,
           "rev_yoy": 4.0,
@@ -33,12 +33,18 @@
           "roe": 8.0,
           "eps": 0.4,
           "debt": 35.0,
-          "div_ttm": 0.12
+          "div_ttm": 0.12,
+          "ocf": 43.2,
+          "ocf_q": 43.2,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-06-30",
           "publ": "2024-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 314.0,
           "net_profit": 42.5,
           "rev_yoy": 4.6,
@@ -50,12 +56,18 @@
           "roe": 8.0,
           "eps": 0.42,
           "debt": 35.0,
-          "div_ttm": 0.12
+          "div_ttm": 0.12,
+          "ocf": 47.6,
+          "ocf_q": 4.4,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-09-30",
           "publ": "2024-10-15",
-          "type": "Q3",
+          "type": "Q3累计",
           "revenue": 328.0,
           "net_profit": 45.0,
           "rev_yoy": 5.2,
@@ -67,7 +79,13 @@
           "roe": 8.0,
           "eps": 0.45,
           "debt": 35.0,
-          "div_ttm": 0.12
+          "div_ttm": 0.12,
+          "ocf": 52.2,
+          "ocf_q": 4.6,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-12-31",
@@ -84,12 +102,18 @@
           "roe": 8.0,
           "eps": 0.47,
           "debt": 35.0,
-          "div_ttm": 0.12
+          "div_ttm": 0.12,
+          "ocf": 57.0,
+          "ocf_q": 4.8,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-03-31",
           "publ": "2025-04-15",
-          "type": "FY",
+          "type": "Q1累计",
           "revenue": 356.0,
           "net_profit": 50.0,
           "rev_yoy": 6.4,
@@ -101,12 +125,18 @@
           "roe": 8.0,
           "eps": 0.5,
           "debt": 35.0,
-          "div_ttm": 0.12
+          "div_ttm": 0.12,
+          "ocf": 62.0,
+          "ocf_q": 62.0,
+          "ocf_q_base": 43.2,
+          "ocf_q_yoy": 43.52,
+          "ocf_yoy": 43.52,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-06-30",
           "publ": "2025-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 370.0,
           "net_profit": 52.5,
           "rev_yoy": 7.0,
@@ -118,12 +148,18 @@
           "roe": 8.0,
           "eps": 0.53,
           "debt": 35.0,
-          "div_ttm": 0.12
+          "div_ttm": 0.12,
+          "ocf": 67.2,
+          "ocf_q": 5.2,
+          "ocf_q_base": 4.4,
+          "ocf_q_yoy": 18.18,
+          "ocf_yoy": 41.18,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-09-30",
           "publ": "2025-10-15",
-          "type": "Q3",
+          "type": "Q3累计",
           "revenue": 384.0,
           "net_profit": 55.0,
           "rev_yoy": 7.6,
@@ -135,7 +171,13 @@
           "roe": 8.0,
           "eps": 0.55,
           "debt": 35.0,
-          "div_ttm": 0.12
+          "div_ttm": 0.12,
+          "ocf": 72.6,
+          "ocf_q": 5.4,
+          "ocf_q_base": 4.6,
+          "ocf_q_yoy": 17.39,
+          "ocf_yoy": 39.08,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-12-31",
@@ -152,9 +194,16 @@
           "roe": 8.0,
           "eps": 0.57,
           "debt": 35.0,
-          "div_ttm": 0.12
+          "div_ttm": 0.12,
+          "ocf": 78.2,
+          "ocf_q": 5.6,
+          "ocf_q_base": 4.8,
+          "ocf_q_yoy": 16.67,
+          "ocf_yoy": 37.19,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         }
-      ]
+      ],
+      "ocf_source": "demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）"
     },
     "sh601857": {
       "name": "示例能源",
@@ -165,7 +214,7 @@
         {
           "period": "2024-03-31",
           "publ": "2024-04-15",
-          "type": "FY",
+          "type": "Q1累计",
           "revenue": 420.0,
           "net_profit": 52.0,
           "rev_yoy": 3.0,
@@ -177,12 +226,18 @@
           "roe": 9.0,
           "eps": 0.52,
           "debt": 37.0,
-          "div_ttm": 0.2
+          "div_ttm": 0.2,
+          "ocf": 31.2,
+          "ocf_q": 31.2,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-06-30",
           "publ": "2024-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 434.0,
           "net_profit": 54.5,
           "rev_yoy": 3.6,
@@ -194,12 +249,18 @@
           "roe": 9.0,
           "eps": 0.55,
           "debt": 37.0,
-          "div_ttm": 0.2
+          "div_ttm": 0.2,
+          "ocf": 28.34,
+          "ocf_q": -2.86,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-09-30",
           "publ": "2024-10-15",
-          "type": "Q3",
+          "type": "Q3累计",
           "revenue": 448.0,
           "net_profit": 57.0,
           "rev_yoy": 4.2,
@@ -211,7 +272,13 @@
           "roe": 9.0,
           "eps": 0.57,
           "debt": 37.0,
-          "div_ttm": 0.2
+          "div_ttm": 0.2,
+          "ocf": 33.06,
+          "ocf_q": 4.72,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-12-31",
@@ -228,12 +295,18 @@
           "roe": 9.0,
           "eps": 0.59,
           "debt": 37.0,
-          "div_ttm": 0.2
+          "div_ttm": 0.2,
+          "ocf": 28.56,
+          "ocf_q": -4.5,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-03-31",
           "publ": "2025-04-15",
-          "type": "FY",
+          "type": "Q1累计",
           "revenue": 476.0,
           "net_profit": 62.0,
           "rev_yoy": 5.4,
@@ -245,12 +318,18 @@
           "roe": 9.0,
           "eps": 0.62,
           "debt": 37.0,
-          "div_ttm": 0.2
+          "div_ttm": 0.2,
+          "ocf": 38.44,
+          "ocf_q": 38.44,
+          "ocf_q_base": 31.2,
+          "ocf_q_yoy": 23.21,
+          "ocf_yoy": 23.21,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-06-30",
           "publ": "2025-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 490.0,
           "net_profit": 64.5,
           "rev_yoy": 6.0,
@@ -262,12 +341,18 @@
           "roe": 9.0,
           "eps": 0.65,
           "debt": 37.0,
-          "div_ttm": 0.2
+          "div_ttm": 0.2,
+          "ocf": 32.25,
+          "ocf_q": -6.19,
+          "ocf_q_base": -2.86,
+          "ocf_q_yoy": 116.43,
+          "ocf_yoy": 13.8,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-09-30",
           "publ": "2025-10-15",
-          "type": "Q3",
+          "type": "Q3累计",
           "revenue": 504.0,
           "net_profit": 67.0,
           "rev_yoy": 6.6,
@@ -279,7 +364,13 @@
           "roe": 9.0,
           "eps": 0.67,
           "debt": 37.0,
-          "div_ttm": 0.2
+          "div_ttm": 0.2,
+          "ocf": 36.85,
+          "ocf_q": 4.6,
+          "ocf_q_base": 4.72,
+          "ocf_q_yoy": -2.54,
+          "ocf_yoy": 11.46,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-12-31",
@@ -296,9 +387,16 @@
           "roe": 9.0,
           "eps": 0.69,
           "debt": 37.0,
-          "div_ttm": 0.2
+          "div_ttm": 0.2,
+          "ocf": 30.58,
+          "ocf_q": -6.27,
+          "ocf_q_base": -4.5,
+          "ocf_q_yoy": 39.33,
+          "ocf_yoy": 7.07,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         }
-      ]
+      ],
+      "ocf_source": "demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）"
     },
     "sh600519": {
       "name": "示例白酒",
@@ -309,7 +407,7 @@
         {
           "period": "2024-03-31",
           "publ": "2024-04-15",
-          "type": "FY",
+          "type": "Q1累计",
           "revenue": 540.0,
           "net_profit": 64.0,
           "rev_yoy": 2.0,
@@ -321,12 +419,18 @@
           "roe": 10.0,
           "eps": 0.64,
           "debt": 39.0,
-          "div_ttm": 30.0
+          "div_ttm": 30.0,
+          "ocf": 64.0,
+          "ocf_q": 64.0,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-06-30",
           "publ": "2024-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 554.0,
           "net_profit": 66.5,
           "rev_yoy": 2.6,
@@ -338,12 +442,18 @@
           "roe": 10.0,
           "eps": 0.67,
           "debt": 39.0,
-          "div_ttm": 30.0
+          "div_ttm": 30.0,
+          "ocf": 86.45,
+          "ocf_q": 22.45,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-09-30",
           "publ": "2024-10-15",
-          "type": "Q3",
+          "type": "Q3累计",
           "revenue": 568.0,
           "net_profit": 69.0,
           "rev_yoy": 3.2,
@@ -355,7 +465,13 @@
           "roe": 10.0,
           "eps": 0.69,
           "debt": 39.0,
-          "div_ttm": 30.0
+          "div_ttm": 30.0,
+          "ocf": 75.9,
+          "ocf_q": -10.55,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2024-12-31",
@@ -372,12 +488,18 @@
           "roe": 10.0,
           "eps": 0.71,
           "debt": 39.0,
-          "div_ttm": 30.0
+          "div_ttm": 30.0,
+          "ocf": 96.53,
+          "ocf_q": 20.63,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-03-31",
           "publ": "2025-04-15",
-          "type": "FY",
+          "type": "Q1累计",
           "revenue": 596.0,
           "net_profit": 74.0,
           "rev_yoy": 4.4,
@@ -389,12 +511,18 @@
           "roe": 10.0,
           "eps": 0.74,
           "debt": 39.0,
-          "div_ttm": 30.0
+          "div_ttm": 30.0,
+          "ocf": 66.6,
+          "ocf_q": 66.6,
+          "ocf_q_base": 64.0,
+          "ocf_q_yoy": 4.06,
+          "ocf_yoy": 4.06,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-06-30",
           "publ": "2025-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 610.0,
           "net_profit": 76.5,
           "rev_yoy": 5.0,
@@ -406,12 +534,18 @@
           "roe": 10.0,
           "eps": 0.77,
           "debt": 39.0,
-          "div_ttm": 30.0
+          "div_ttm": 30.0,
+          "ocf": 95.62,
+          "ocf_q": 29.02,
+          "ocf_q_base": 22.45,
+          "ocf_q_yoy": 29.27,
+          "ocf_yoy": 10.61,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-09-30",
           "publ": "2025-10-15",
-          "type": "Q3",
+          "type": "Q3累计",
           "revenue": 624.0,
           "net_profit": 79.0,
           "rev_yoy": 5.6,
@@ -423,7 +557,13 @@
           "roe": 10.0,
           "eps": 0.79,
           "debt": 39.0,
-          "div_ttm": 30.0
+          "div_ttm": 30.0,
+          "ocf": 75.05,
+          "ocf_q": -20.57,
+          "ocf_q_base": -10.55,
+          "ocf_q_yoy": 94.98,
+          "ocf_yoy": -1.12,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         },
         {
           "period": "2025-12-31",
@@ -440,9 +580,16 @@
           "roe": 10.0,
           "eps": 0.81,
           "debt": 39.0,
-          "div_ttm": 30.0
+          "div_ttm": 30.0,
+          "ocf": 105.95,
+          "ocf_q": 30.9,
+          "ocf_q_base": 20.63,
+          "ocf_q_yoy": 49.78,
+          "ocf_yoy": 9.76,
+          "ocf_note": "演示数据：累计口径，单期为同财年差分"
         }
-      ]
+      ],
+      "ocf_source": "demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）"
     },
     "hk00005": {
       "name": "示例银行-H",
@@ -465,12 +612,18 @@
           "roe": 11.0,
           "eps": 0.76,
           "debt": 41.0,
-          "div_ttm": 1.57
+          "div_ttm": 1.57,
+          "ocf": 72.2,
+          "ocf_q": null,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2024-06-30",
           "publ": "2024-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 674.0,
           "net_profit": 78.5,
           "rev_yoy": 1.6,
@@ -482,7 +635,13 @@
           "roe": 11.0,
           "eps": 0.79,
           "debt": 41.0,
-          "div_ttm": 1.57
+          "div_ttm": 1.57,
+          "ocf": 69.08,
+          "ocf_q": 69.08,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2024-12-31",
@@ -499,12 +658,18 @@
           "roe": 11.0,
           "eps": 0.81,
           "debt": 41.0,
-          "div_ttm": 1.57
+          "div_ttm": 1.57,
+          "ocf": 74.52,
+          "ocf_q": 5.44,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": 3.21,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2025-06-30",
           "publ": "2025-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 702.0,
           "net_profit": 83.5,
           "rev_yoy": 2.8,
@@ -516,9 +681,16 @@
           "roe": 11.0,
           "eps": 0.83,
           "debt": 41.0,
-          "div_ttm": 1.57
+          "div_ttm": 1.57,
+          "ocf": 70.97,
+          "ocf_q": 70.97,
+          "ocf_q_base": 69.08,
+          "ocf_q_yoy": 2.74,
+          "ocf_yoy": 2.74,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         }
-      ]
+      ],
+      "ocf_source": "demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）"
     },
     "hk00388": {
       "name": "示例交易所",
@@ -541,12 +713,18 @@
           "roe": 12.0,
           "eps": 0.88,
           "debt": 43.0,
-          "div_ttm": 6.4
+          "div_ttm": 6.4,
+          "ocf": 92.4,
+          "ocf_q": null,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2024-06-30",
           "publ": "2024-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 794.0,
           "net_profit": 90.5,
           "rev_yoy": 0.6,
@@ -558,7 +736,13 @@
           "roe": 12.0,
           "eps": 0.91,
           "debt": 43.0,
-          "div_ttm": 6.4
+          "div_ttm": 6.4,
+          "ocf": 83.26,
+          "ocf_q": 83.26,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2024-12-31",
@@ -575,12 +759,18 @@
           "roe": 12.0,
           "eps": 0.93,
           "debt": 43.0,
-          "div_ttm": 6.4
+          "div_ttm": 6.4,
+          "ocf": 89.28,
+          "ocf_q": 6.02,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": -3.38,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2025-06-30",
           "publ": "2025-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 822.0,
           "net_profit": 95.5,
           "rev_yoy": 1.8,
@@ -592,9 +782,16 @@
           "roe": 12.0,
           "eps": 0.95,
           "debt": 43.0,
-          "div_ttm": 6.4
+          "div_ttm": 6.4,
+          "ocf": 85.95,
+          "ocf_q": 85.95,
+          "ocf_q_base": 83.26,
+          "ocf_q_yoy": 3.23,
+          "ocf_yoy": 3.23,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         }
-      ]
+      ],
+      "ocf_source": "demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）"
     },
     "hk01299": {
       "name": "示例保险",
@@ -617,12 +814,18 @@
           "roe": 13.0,
           "eps": 1.0,
           "debt": 45.0,
-          "div_ttm": 1.16
+          "div_ttm": 1.16,
+          "ocf": 90.0,
+          "ocf_q": null,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2024-06-30",
           "publ": "2024-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 914.0,
           "net_profit": 102.5,
           "rev_yoy": -0.4,
@@ -634,7 +837,13 @@
           "roe": 13.0,
           "eps": 1.02,
           "debt": 45.0,
-          "div_ttm": 1.16
+          "div_ttm": 1.16,
+          "ocf": 87.12,
+          "ocf_q": 87.12,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": null,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2024-12-31",
@@ -651,12 +860,18 @@
           "roe": 13.0,
           "eps": -0.24,
           "debt": 45.0,
-          "div_ttm": 1.16
+          "div_ttm": 1.16,
+          "ocf": -36.0,
+          "ocf_q": -123.12,
+          "ocf_q_base": null,
+          "ocf_q_yoy": null,
+          "ocf_yoy": -140.0,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         },
         {
           "period": "2025-06-30",
           "publ": "2025-07-15",
-          "type": "H1",
+          "type": "H1累计",
           "revenue": 942.0,
           "net_profit": -27.0,
           "rev_yoy": 0.8,
@@ -668,9 +883,16 @@
           "roe": 13.0,
           "eps": -0.27,
           "debt": 45.0,
-          "div_ttm": 1.16
+          "div_ttm": 1.16,
+          "ocf": -32.4,
+          "ocf_q": -32.4,
+          "ocf_q_base": 87.12,
+          "ocf_q_yoy": -137.19,
+          "ocf_yoy": -137.19,
+          "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         }
-      ]
+      ],
+      "ocf_source": "demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）"
     }
   },
   "valuation_snapshot": {

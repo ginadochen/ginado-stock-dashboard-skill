@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -261,6 +262,17 @@ JS = r"""
     if(yoy){ yoy.className='v '+(Number(p.np_yoy)>0?'up':(Number(p.np_yoy)<0?'down':'')); }
     var label=document.getElementById('period-label');
     if(label) label.textContent=p.period+' · 披露 '+(p.publ||'—');
+    // 经营现金流：数字与判定文案一起切换。判定规则在构建时已算好并放进 payload，
+    // 这里只换文字，不重算 —— 两套实现早晚会分叉。
+    function setAmt(id,v){ var el=document.getElementById(id); if(el) el.textContent=(v===null||v===undefined)?'—':fmt(v,2)+' 亿'; }
+    function setCash(id){ var el=document.getElementById(id); if(!el) return;
+      el.textContent = (p.cash_ratio!==null && p.cash_ratio!==undefined) ? p.cash_ratio.toFixed(2)+'×'
+        : (p.cash_state==='不适用' ? '不适用' : '—'); }
+    setAmt('k-ocf',p.ocf); setCash('k-cash');
+    setAmt('k-ocf-q',p.ocf_q); setCash('k-cash-ratio');
+    set('k-ocf-yoy',p.ocf_yoy,2,'%'); set('k-ocf-qyoy',p.ocf_q_yoy,2,'%');
+    setAmt('k-ocf-base',p.ocf_q_base);
+    var cv=document.getElementById('cash-verdict'); if(cv) cv.innerHTML=p.cash_html||'';
     renderTrend(idx);
   }
   var sel=document.getElementById('period-select');
@@ -489,6 +501,151 @@ def conclusion_block(name, latest, conf, n_periods):
     )
 
 
+# ---------------------------------------------------------------------------
+# Operating cash flow quality
+#
+# Single source of truth: judgement and wording are decided HERE, per period,
+# and shipped to the page as ready-made HTML. The page's JS only swaps the
+# string when the period selector changes -- it never re-implements the rules.
+# Two implementations of the same rule set always drift apart eventually.
+# ---------------------------------------------------------------------------
+
+CASH_TONE = {"健康": "var(--ok)", "偏弱": "var(--warn)", "警示": "var(--bad)"}
+
+
+def cash_state(p: dict) -> str:
+    """经营现金流分档。判定顺序即优先级，勿调整。"""
+    ocf, np_ = p.get("ocf"), p.get("net_profit")
+    if ocf is None:
+        return "未覆盖"
+    ratio = (ocf / np_) if (np_ is not None and np_ > 0) else None
+    qy = p.get("ocf_q_yoy")
+    base = p.get("ocf_q_base")
+    base_pos = isinstance(base, (int, float)) and base > 0
+    if ocf < 0:
+        return "警示"
+    if ratio is not None and ratio >= 1 and (qy is None or qy > -30):
+        return "健康"
+    if (ratio is not None and ratio < 0.7) or (qy is not None and qy <= -50 and base_pos):
+        return "偏弱"
+    return "不适用" if ratio is None else "中性"
+
+
+def cash_verdict(p: dict, cur: str) -> str:
+    """现金流判定文案（HTML 片段）。只由本函数生成，JS 不重复判定。"""
+    p = as_dict(p)
+    state = cash_state(p)
+    ocf, np_ = p.get("ocf"), p.get("net_profit")
+    oq, yoy, qy = p.get("ocf_q"), p.get("ocf_yoy"), p.get("ocf_q_yoy")
+    base = p.get("ocf_q_base")
+    tone = CASH_TONE.get(state, "var(--text-2)")
+    if state == "未覆盖":
+        return ('<b>现金流判定 · 未覆盖</b>　该期经营现金流未取到结构化数据，不做推断：'
+                '不填 0、不用净利倒推、不拿相邻期插值。')
+    seg = [f'<b>现金流判定 · <span style="color:{tone}">{state}</span></b>　',
+           f'经营现金流{"净流出" if ocf < 0 else "净流入"} {abs(ocf):,.2f} 亿 {esc(cur)}（累计口径）']
+    if oq is not None:
+        seg.append(f'，本期单期 {oq:,.2f} 亿')
+    if yoy is not None:
+        seg.append(f'，累计同比 {yoy:+.2f}%')
+    seg.append("。")
+    ratio = (ocf / np_) if (np_ is not None and np_ > 0) else None
+    if ratio is not None:
+        if ratio >= 1:
+            seg.append(f'利润含金量 {ratio:.2f} 倍：每一元账面利润对应 {ratio:.2f} 元经营现金，利润有现金支撑。')
+        elif ratio >= 0.7:
+            seg.append(f'利润含金量 {ratio:.2f} 倍：略低于 1，多数行业的正常波动区间，不必单独解读。')
+        elif ratio >= 0:
+            seg.append(f'利润含金量仅 {ratio:.2f} 倍：利润没有同步变成现金，'
+                       '需查应收账款、存货与预付款项占用，警惕「账面赚钱、手里没钱」。')
+        else:
+            seg.append(f'利润含金量为负（{ratio:.2f} 倍）：利润与现金方向相反，属警示信号。')
+    elif np_ is not None and np_ <= 0:
+        seg.append('归母净利为负，含金量比率无经济含义，标「不适用」；'
+                   '此时更该看经营现金流本身能否支撑资本开支与研发投入。')
+    if ocf > 0 and oq is not None and oq < 0:
+        seg.append('注意：累计仍为正但<b>单期已转负</b>，先排查是否大额预付款、季节性回款或一次性支出。')
+    if qy is not None and qy <= -50 and oq is not None:
+        seg.append(f'单期同比 {qy:+.2f}%')
+        if isinstance(base, (int, float)):
+            seg.append(f'（上年同期单期 {base:,.2f} 亿）')
+        seg.append('：单季现金创造能力显著收缩，这比利润同比更早反映经营变化，是最该追的变量。')
+    return "".join(seg)
+
+
+def ocf_chart(periods: list, cur: str) -> str:
+    """单期经营现金流柱状图（静态 SVG）：正数一色、负数另一色、零线加粗。
+
+    只画 `ocf_q` 可推导的期次；无法拆分（缺同年上期）的期次标「—」留白，
+    不把累计值画成单期。
+    """
+    chron = list(periods)
+    vals = [p.get("ocf_q") for p in chron]
+    known = [float(v) for v in vals if isinstance(v, (int, float))]
+    if not known:
+        return ""
+    W, H, padL, padR, padT, padB = 620, 200, 56, 18, 22, 46
+    axisY = H - padB
+    plotW, plotH = W - padL - padR, axisY - padT
+    n = len(chron)
+    gw = plotW / max(1, n)
+    lo, hi = min(0.0, min(known)), max(0.0, max(known))
+    span = (hi - lo) or 1.0
+    raw = span / 4
+    mag = 10 ** math.floor(math.log10(raw)) if raw > 0 else 1
+    q = raw / mag
+    step = (1 if q <= 1 else 2 if q <= 2 else 2.5 if q <= 2.5 else 5 if q <= 5 else 10) * mag
+
+    def Y(v):
+        return axisY - (v - lo) / span * plotH
+
+    out = [f'<svg viewBox="0 0 {W} {H}" class="trend-svg" role="img" '
+           f'aria-label="近 {n} 期单期经营现金流（亿元 · {cur}）">']
+    t = lo
+    while t <= hi + 1e-9:
+        ty = Y(t)
+        zero = abs(t) < 1e-9
+        out.append(f'<line x1="{padL}" y1="{ty:.1f}" x2="{W - padR}" y2="{ty:.1f}" '
+                   f'stroke="var(--border)" stroke-width="{1.2 if zero else 0.7}" '
+                   f'opacity="{1 if zero else 0.5}"/>')
+        out.append(f'<text x="{padL - 7}" y="{ty + 2.7:.1f}" font-size="7.5" '
+                   f'fill="var(--text-3)" text-anchor="end">{t:,.0f}</text>')
+        t += step
+    out.append(f'<text x="{padL}" y="12" font-size="7.5" fill="var(--text-3)">亿元 {cur}</text>')
+    bw = min(26, gw * 0.44)
+    prev_year = ""
+    for i, p in enumerate(chron):
+        cx = padL + gw * (i + 0.5)
+        v = p.get("ocf_q")
+        mon, year = p["period"][5:7], p["period"][:4]
+        out.append(f'<text x="{cx:.1f}" y="{axisY + 16:.1f}" font-size="8" '
+                   f'fill="var(--text-3)" text-anchor="middle">{mon}</text>')
+        if year != prev_year:
+            # 跨年处补年份，避免 8 根柱子分不清哪根属于哪一年
+            out.append(f'<text x="{cx:.1f}" y="{axisY + 32:.1f}" font-size="8" '
+                       f'fill="var(--text-2)" text-anchor="middle">{year}</text>')
+            prev_year = year
+        if not isinstance(v, (int, float)):
+            out.append(f'<text x="{cx:.1f}" y="{axisY - 6:.1f}" font-size="7" '
+                       f'fill="var(--text-3)" text-anchor="middle">—</text>')
+            continue
+        y0, y1 = Y(0), Y(v)
+        top, hgt = min(y0, y1), max(2.0, abs(y1 - y0))
+        color = "var(--accent)" if v >= 0 else "var(--warn)"
+        out.append(f'<rect x="{cx - bw / 2:.1f}" y="{top:.1f}" width="{bw:.1f}" '
+                   f'height="{hgt:.1f}" rx="2" fill="{color}" opacity="0.88"/>')
+        txt = f'{v:,.0f}' if abs(v) >= 100 else f'{v:.2f}'
+        ly = top - 4 if v >= 0 else top + hgt + 9
+        out.append(f'<text x="{cx:.1f}" y="{ly:.1f}" font-size="7.5" font-weight="600" '
+                   f'fill="{color}" text-anchor="middle" stroke="var(--panel-2)" '
+                   f'stroke-width="2" paint-order="stroke fill">{txt}</text>')
+        out.append(f'<rect x="{cx - gw / 2:.1f}" y="{padT}" width="{gw:.1f}" height="{plotH}" '
+                   f'fill="transparent"><title>{p["period"]} · {esc(str(p.get("type", "")))} · '
+                   f'单期经营现金流 {v:,.2f} 亿 {cur}</title></rect>')
+    out.append('</svg>')
+    return "".join(out)
+
+
 def build_page(root: Path, code: str, name: str, info: dict, earnings: dict,
                peers_cfg: dict, valuation: dict, bands: dict, mode: str,
                res_md: Path | None = None, checks_all: dict | None = None,
@@ -513,8 +670,19 @@ def build_page(root: Path, code: str, name: str, info: dict, earnings: dict,
     limitations = as_list(earnings.get("limitations"))
     is_demo = mode != "live"
 
-    # JS payload: reverse chronological (newest first) for the selector
-    payload = {"periods": list(reversed(periods)), "currency": currency, "code": code}
+    # JS payload: reverse chronological (newest first) for the selector.
+    # 每期连判定文案一起预算好 —— 页面只切 innerHTML，不重算规则。
+    js_periods = []
+    for p in reversed(periods):
+        pp = dict(p)
+        pp["cash_state"] = cash_state(p)
+        pp["cash_html"] = cash_verdict(p, currency)
+        _np = p.get("net_profit")
+        pp["cash_ratio"] = (round(p["ocf"] / _np, 2)
+                            if (p.get("ocf") is not None
+                                and isinstance(_np, (int, float)) and _np > 0) else None)
+        js_periods.append(pp)
+    payload = {"periods": js_periods, "currency": currency, "code": code}
 
     h = []
     h.append('<!DOCTYPE html><html lang="zh-CN" data-theme="dark"><head><meta charset="utf-8">')
@@ -576,6 +744,16 @@ def build_page(root: Path, code: str, name: str, info: dict, earnings: dict,
         c = cls(v) if key.endswith("yoy") else ""
         h.append(f'<div class="kpi-cell"><div class="k">{label}</div>'
                  f'<div class="v {c}" id="{kid}">{num(v, 2)}{suf}</div></div>')
+    # 经营现金流与含金量：让「利润有没有变成钱」在首屏就能看到，不必翻到专卡
+    _r0 = (newest["ocf"] / newest["net_profit"]
+           if (newest.get("ocf") is not None and isinstance(newest.get("net_profit"), (int, float))
+               and newest["net_profit"] > 0) else None)
+    _cash0 = (f'{_r0:.2f}×' if _r0 is not None
+              else ("不适用" if cash_state(newest) == "不适用" else "—"))
+    h.append('<div class="kpi-cell"><div class="k">经营现金流（累计）</div>'
+             f'<div class="v" id="k-ocf">{num(newest.get("ocf"), 2)} 亿</div></div>')
+    h.append('<div class="kpi-cell"><div class="k">现金含量</div>'
+             f'<div class="v" id="k-cash">{_cash0}</div></div>')
     h.append('</div>')
 
     h.append('<div class="trend-wrap"><div class="eyebrow" style="margin-bottom:6px">'
@@ -616,8 +794,46 @@ def build_page(root: Path, code: str, name: str, info: dict, earnings: dict,
         h.append(f'<div class="kpi-cell"><div class="k">{label}</div>'
                  f'<div class="v" id="{elem_id}">{num(newest.get(key), 2)}{suf}</div></div>')
     h.append('</div>')
-    h.append('<div class="notice warn">经营现金流 ÷ 净利润、分部结构无结构化字段，'
-             '标「未覆盖」，不做估算。</div>')
+    h.append('<div class="notice warn">分部结构（按业务 / 按地区）无结构化字段，'
+             '标「未覆盖」，不做估算；经营现金流见下一张卡。</div>')
+    h.append('</section>')
+
+    # ---- operating cash flow quality ----
+    def _amt(v):
+        return f'{num(v, 2)} 亿' if isinstance(v, (int, float)) else "—"
+
+    def _pct(v):
+        return f'{signed(v)}%' if isinstance(v, (int, float)) else "—"
+
+    h.append('<section class="card"><div class="card-head"><h2>现金流与利润含金量</h2>'
+             '<span class="hint">利润是不是真收到了钱</span></div>')
+    h.append('<div class="kpi-grid">')
+    for _lab, _val, _kid in [
+        ("本期单期", _amt(newest.get("ocf_q")), "k-ocf-q"),
+        ("利润含金量", f'{_r0:.2f}×' if _r0 is not None else "不适用", "k-cash-ratio"),
+        ("累计同比", _pct(newest.get("ocf_yoy")), "k-ocf-yoy"),
+        ("单期同比", _pct(newest.get("ocf_q_yoy")), "k-ocf-qyoy"),
+        ("上年同期单期", _amt(newest.get("ocf_q_base")), "k-ocf-base"),
+    ]:
+        h.append(f'<div class="kpi-cell"><div class="k">{_lab}</div>'
+                 f'<div class="v" id="{_kid}">{_val}</div></div>')
+    h.append('</div>')
+    h.append(f'<div class="notice" id="cash-verdict">{cash_verdict(newest, currency)}</div>')
+    _ocf_svg = ocf_chart(periods, currency)
+    if _ocf_svg:
+        h.append('<div class="trend-wrap"><div class="eyebrow" style="margin-bottom:6px">'
+                 f'近 {len(periods)} 期单期经营现金流（亿元 · {esc(currency)}）</div>'
+                 f'{_ocf_svg}'
+                 '<div class="legend"><span><i style="background:var(--accent)"></i>净流入</span>'
+                 '<span><i style="background:var(--warn)"></i>净流出</span>'
+                 '<span>「—」= 该期无法拆出单期</span></div>'
+                 '<div class="src"><b>单期 = 本期累计 − 同财年上一披露期累计</b>；'
+                 '财年首期（A 股 Q1 / 港股 H1）取累计本身；缺同年上期的期次标「—」留白，'
+                 '<b>不把累计当单期画</b>。港股 HKD 序列按各期汇率折算，'
+                 '跨期相减会造出假增长，同比一律以公告原币为准。</div></div>')
+    h.append(f'<div class="src">口径来源：{esc(str(info.get("ocf_source") or "未标注"))}。'
+             '含金量 = 经营现金流 ÷ 归母净利，分子分母同币种，故该比率可跨市场横比；'
+             '归母净利为负时比率无经济含义，标「不适用」。</div>')
     h.append('</section>')
 
     # ---- valuation linkage ----
