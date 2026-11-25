@@ -64,6 +64,28 @@ def instance_paths(root: Path) -> dict:
 # Templates intentionally avoid flow collections, anchors and block scalars.
 # ---------------------------------------------------------------------------
 
+def _split_flow(inner: str):
+    """Split a flow-sequence body on top-level commas (quotes respected)."""
+    items, buf, quote = [], [], None
+    for ch in inner:
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = None
+        elif ch in ('"', "'"):
+            quote = ch
+            buf.append(ch)
+        elif ch == ",":
+            items.append("".join(buf).strip())
+            buf = []
+        else:
+            buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        items.append(tail)
+    return items
+
+
 def _scalar(text: str):
     t = text.strip()
     if t == "" or t in ("null", "~", "None"):
@@ -74,6 +96,19 @@ def _scalar(text: str):
         return False
     if (t.startswith('"') and t.endswith('"')) or (t.startswith("'") and t.endswith("'")):
         return t[1:-1]
+    # Flow collections. Without this, `band: [5.53, 6.01]` would come back as the
+    # raw string and every consumer expecting a list would silently fall through to
+    # its "no value" branch — the page then renders "—" instead of a price band,
+    # which looks like missing data rather than a parser bug.
+    if t.startswith("[") and t.endswith("]"):
+        return [_scalar(x) for x in _split_flow(t[1:-1])]
+    if t.startswith("{") and t.endswith("}"):
+        out = {}
+        for part in _split_flow(t[1:-1]):
+            k, _, v = part.partition(":")
+            if k.strip():
+                out[k.strip().strip('"\'')] = _scalar(v)
+        return out
     if re.fullmatch(r"-?\d+", t):
         return int(t)
     if re.fullmatch(r"-?\d+\.\d+", t):
@@ -220,7 +255,17 @@ def load_yaml(path: Path):
     text = path.read_text(encoding="utf-8")
     if _HAS_YAML:
         return yaml.safe_load(text) or {}
-    return mini_yaml_load(text) or {}
+    try:
+        return mini_yaml_load(text) or {}
+    except ValueError as exc:
+        # 没有 PyYAML 时走内置子集解析器，它只认 flow-free 的映射/序列 + `|`/`>` 块标量。
+        # 直接抛裸 ValueError 会让人只看到「unexpected indent」却不知道是哪个文件——
+        # 这里补上文件名与修法，否则一个缩进问题会让整条构建链路失败且无从下手。
+        raise ValueError(
+            f"{path}：内置 YAML 解析器无法解析（{exc}）。"
+            "多行文本请用 `key: |-` 或 `key: >-` 块标量，不要直接换行续写；"
+            "或安装 PyYAML 后重试。"
+        ) from exc
 
 
 def load_json(path: Path):

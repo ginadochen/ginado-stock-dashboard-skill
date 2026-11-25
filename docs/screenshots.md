@@ -25,7 +25,7 @@ python scripts/build_stock_pages.py --root ../shot
 ```
 
 # 2. 用无头浏览器按区块截图（1400 宽视口，deviceScaleFactor=2，最后缩到 1400 宽）
-#    截图后放到 docs/screenshots/，文件名用 01- 到 08- 的前缀
+#    截图后放到 docs/screenshots/，文件名用 01- 到 10- 的前缀
 ```
 
 不要截 `live` 模式的页面，也不要用自己的真实实例页面临时替换后再截图。

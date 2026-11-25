@@ -12,12 +12,12 @@
 |---|---|---|---|
 | 1 | 仓库从零创建，首次提交即干净 | 新建独立目录，只复制白名单文件；**不在生产实例里 `git init`** | ✅ 通过（本仓库为新建目录，无历史） |
 | 2 | 默认拒绝式忽略规则 | `.gitignore` 首行 `*`，仅 `!` 放行白名单；`git check-ignore -q` 抽查 13 个路径 | ✅ 通过：7 个白名单文件可提交，`config.yaml` / `secret.jpg` / `data/` / `.sandbox/` / `dist/` / `__pycache__` 全部被忽略 |
-| 3 | 敏感信息扫描 0 命中 | `python scripts/privacy_check.py --root . --strict` | ✅ 通过：0 命中；图片仅 `docs/screenshots/` 下的 8 张 demo 截图，逐条打印复核 |
+| 3 | 敏感信息扫描 0 命中 | `python scripts/privacy_check.py --root . --strict` | ✅ 通过：0 命中；图片仅 `docs/screenshots/` 下的 10 张 demo 截图，逐条打印复核 |
 | 4 | 模板无硬编码 | 扫描 `assets/templates/` 与 `references/` 中的金额、邮箱、绝对路径、token、UUID | ✅ 通过：0 命中 |
 | 5 | 脚本无路径推断 | 扫描 `scripts/*.py` 中 `Path(__file__).parent.parent` 与硬编码盘符 | ✅ 通过：全部脚本以 `--root` 显式接收实例目录 |
 | 6 | 演示数据虚构且可识别 | 所有 demo 快照 `source: demo-fixture`；金额明显整圆；无真实标的组合 | ✅ 通过：6 只演示标的与生产观察池及同业清单零重叠 |
 | 7 | 产物不越界 | `layout_check.py` 检查白名单目录、临时目录清理、网页自包含 | ✅ 通过：7 个 HTML 页面全部自包含、链接可达、`tmp/` 干净 |
-| 8 | 离线零依赖复现 | 屏蔽 PyYAML 后跑 `instance → build_dashboard → build_stock_pages → layout_check` | ✅ 通过：内置 YAML 子集解析器（含块标量）完整支撑，生成 7 页 |
+| 8 | 离线零依赖复现 | 屏蔽 PyYAML 后跑 `instance → build_dashboard → build_stock_pages → layout_check` | ✅ 通过：内置 YAML 子集解析器（含块标量）完整支撑，生成 7 页。**2026-11-25 复测发现该路径实际已坏**（flow 序列被当成字符串导致区间全空、多行标量直接抛错），已修复并重新纳入每次发布前的必跑项 |
 | 9 | demo/live 物理隔离 | demo → live 切换后检查持仓、快照、demo 标记 | ✅ 通过：持仓为空、快照 0、标记清除、总资产归零 |
 | 10 | skill 目录只读守卫 | 尝试 `--root .` 实例化 | ✅ 通过：被明确拒绝 |
 | 11 | 交互不持久化表单数据 | 模拟 DOM 触发输入与滑块，检查 `localStorage` 写入键 | ✅ 通过：只有主题与清单勾选，表单值零持久化 |
@@ -44,6 +44,8 @@
 - **私有观察池的标的组合**（可选）：单个证券代码是公开信息，但一组代码的组合能反推个人偏好。本仓库**不硬编码任何人的标的清单**；用 `--codes A,B,C` 或环境变量 `PRIVACY_WATCH_CODES` 在扫描时动态注入，规则仅在传入 ≥3 个代码时启用
 
 允许项：`assets/demo/` 中的虚构数值（带 `demo-fixture` 标记）、`example/` 成品、`docs/screenshots/` 下的 demo 截图、LICENSE/NOTICE 中的年份与署名、CI 配置里的版本号。
+
+> **新增演示 fixture（2026-11-25，v0.7.0）**：`assets/demo/accumulate-plans.yaml`（执行计划，含虚构档位股数）与 `assets/demo/thesis-hk00005.md`（论点 front matter）都放在 `assets/demo/` 下，`share-count` 规则按该路径豁免，正文显式标注「演示 / 虚构」。**豁免只对 `assets/demo/` 生效**：`assets/templates/` 下同名模板不含任何具体股数，字段说明用 `<整手倍数>` / `<额度股数>` 占位——模板本身若写成真实持仓形态，扫描器会直接判 FAIL，这是刻意的。
 
 > **图片唯一例外（2026-11-12 起）**：README 需要成品图，因此放行 `docs/screenshots/*.png`。约束是只能由 demo 实例（虚构数据）截图生成，其他路径的图片仍然判 FAIL，规则细节见 [screenshots.md](screenshots.md)。扫描器会把放行的文件逐条打印，便于人工复核。
 
