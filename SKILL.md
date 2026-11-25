@@ -75,7 +75,10 @@ disable: false
 ```bash
 python scripts/build_dashboard.py    --root <实例目录>
 python scripts/build_stock_pages.py --root <实例目录>
+python scripts/recalc_buy_bands.py   --root <实例目录>   # 区间复算与换锚审计（只读）
 ```
+
+- 区间锚在 `band_base_price`（配 `band_base_as_of` 与 `low_52w_at_anchor`），**不是现价**；距锚定日超 20 个交易日或收盘价偏离超 10% 必须换锚，换锚只认收盘价。`recalc_buy_bands.py` 末尾的「配置与复算不一致」必须为 0，它只报数、**不写回配置**。
 
 - `dashboard/index.html` 是**唯一固定入口**，覆盖更新、永不改名；企业微信收藏/浏览器书签不会失效。
 - `dashboard/stocks/<主代码>.html` 是个股财报详情页，固定路径、覆盖更新。
@@ -150,6 +153,7 @@ Agent 收到指令后必须走完整链路，不能只加一行：
 python scripts/privacy_check.py --root <skill 目录> --strict   # 仓库隐私扫描，必须 0 命中
 python scripts/layout_check.py  --root <实例目录>     # 产物是否越界、临时文件是否清理
 python scripts/build_dashboard.py    --root <实例目录> --self-test
+python scripts/recalc_buy_bands.py   --root <实例目录> --strict   # 不一致或缺字段 → 退出码 1
 ```
 
 `demo` 模式必须能在**零连接器、零网络**下从 clone 到生成成品全程跑通。

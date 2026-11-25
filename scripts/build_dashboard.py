@@ -794,7 +794,8 @@ def build(root: Path) -> str:
         h.append('</tr>')
     h.append('</tbody></table></div>')
     h.append('<div class="src">区间为规则生成的参考带，不是目标价预测；到价不等于买点，需收盘确认、'
-             '无放量杀跌、失效条件未触发。财报发布、除权除息、商品价格大变后必须重算。'
+             '无放量杀跌、失效条件未触发。上沿锚在 <b>band_base_price 基准价（不是现价）</b>，'
+             '下沿托底用锚定日的 52 周低点。财报发布、除权除息、商品价格大变后必须重算。'
              '红涨绿跌，正收益显式带 +。</div>')
     h.append('</section>')
 
@@ -920,8 +921,37 @@ def build(root: Path) -> str:
     # ---------- methodology / data source折叠 ----------
     h.append('<section class="card"><div class="card-head"><h2>口径与方法</h2>'
              '<span class="hint">渐进式披露，按需展开</span></div>')
+    # method may be a string (v0.5.0 instances) or a mapping (v0.6.0+). Rendering a
+    # dict with esc() would print a raw Python dict on the page.
+    _m = bb.get("method")
+    if isinstance(_m, dict):
+        _m_name = str(_m.get("name") or "—")
+        _m_formula = str(_m.get("formula") or bb.get("formula") or "—")
+        _m_steps = as_list(_m.get("steps"))
+        _bpr = as_dict(_m.get("base_price_rule"))
+        _m_days = _bpr.get("base_max_trade_days")
+        _m_drift = _bpr.get("base_max_drift")
+    else:
+        _m_name, _m_formula, _m_steps = str(_m or "—"), str(bb.get("formula") or "—"), []
+        _m_days = _m_drift = None
+    _steps_html = "".join(f'<li>{esc(s)}</li>' for s in _m_steps)
+    if isinstance(_m_days, (int, float)) and isinstance(_m_drift, (int, float)):
+        _rebase_txt = (f'超 {int(_m_days)} 个交易日或收盘价偏离超 {float(_m_drift)*100:.0f}% 需换锚，'
+                       '换锚只认收盘价、盘中价不触发。')
+    elif isinstance(_m_days, (int, float)):
+        _rebase_txt = f'超 {int(_m_days)} 个交易日需换锚，换锚只认收盘价、盘中价不触发。'
+    else:
+        _rebase_txt = ('本实例尚未配置换锚阈值——建议在 buy-bands.yaml 的 '
+                       '<span class="mono">method.base_price_rule</span> 写 '
+                       '<span class="mono">base_max_trade_days</span> 与 '
+                       '<span class="mono">base_max_drift</span>，否则基准价会长期悬空。')
     h.append('<details><summary>可接受价格带的算法</summary><div class="detail-body">'
-             f'{esc(bb.get("method", "—"))}。公式：{esc(bb.get("formula", "—"))}。'
+             f'{esc(_m_name)}。公式：{esc(_m_formula)}。'
+             + (f'<ul style="margin:8px 0 0 18px">{_steps_html}</ul>' if _steps_html else '')
+             + f'<div style="margin-top:8px">基准价独立记账（<span class="mono">band_base_price</span> + '
+               f'<span class="mono">band_base_as_of</span>），<b>不是现价</b>；{_rebase_txt}'
+               '下沿托底只用<b>锚定日</b>的 52 周低点，股价后来创新低不追认——否则下沿会跟着价格一起下移。'
+               '复算与审计：<span class="mono">scripts/recalc_buy_bands.py</span>。</div>'
              '每个区间带安全边际、触发确认条件、失效条件三件套；按行业选锚（红利看股息率分位、'
              '周期股看 PB 不用 PE、成长股看 PE/PEG），未盈利或次新标的不给区间。'
              '<b>到价不等于买点</b>。</div></details>')

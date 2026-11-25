@@ -34,28 +34,28 @@ DEMO_CODES = [
      "prev_close": 6.15, "chg_pct": 0.81, "chg_ytd": 3.10,
      "pe_ttm": 6.10, "pb": 0.62, "dividend_yield": 5.20,
      "high_52w": 7.00, "low_52w": 5.00, "lot_size": 100,
-     "band": [5.58, 5.96], "anchor": "股息率分位", "percentile": 22.0,
+     "band": [5.53, 6.01], "anchor": "股息率分位", "percentile": 22.0,
      "expensiveness": "偏低估", "confidence": "standard"},
     {"key": "petro", "name": "示例能源", "primary": "sh601857", "calibration": "601857.SH",
      "market": "A", "trade_currency": "CNY", "role": "watch", "price": 9.80,
      "prev_close": 9.92, "chg_pct": -1.21, "chg_ytd": 8.40,
      "pe_ttm": 9.40, "pb": 1.05, "dividend_yield": 4.10,
      "high_52w": 11.50, "low_52w": 7.80, "lot_size": 100,
-     "band": [8.62, 9.31], "anchor": "PB 分位", "percentile": 61.0,
+     "band": [8.45, 9.18], "anchor": "PB 分位", "percentile": 61.0,
      "expensiveness": "中性偏上", "confidence": "standard"},
     {"key": "liquor", "name": "示例白酒", "primary": "sh600519", "calibration": "600519.SH",
      "market": "A", "trade_currency": "CNY", "role": "watch", "price": 1500,
      "prev_close": 1488, "chg_pct": 0.81, "chg_ytd": -4.20,
      "pe_ttm": 24.30, "pb": 8.10, "dividend_yield": 3.00,
      "high_52w": 1800, "low_52w": 1300, "lot_size": 100,
-     "band": [1275, 1380], "anchor": "PE 分位", "percentile": 38.0,
+     "band": [1338.6, 1455], "anchor": "PE 分位", "percentile": 38.0,
      "expensiveness": "接近合理", "confidence": "standard"},
     {"key": "bank_hk", "name": "示例银行-H", "primary": "hk00005", "calibration": "0005.HK",
      "market": "HK", "trade_currency": "HKD", "role": "watch", "price": 78.50,
      "prev_close": 78.10, "chg_pct": 0.51, "chg_ytd": 11.20,
      "pe_ttm": 8.20, "pb": 0.95, "dividend_yield": 6.10,
      "high_52w": 88.00, "low_52w": 62.00, "lot_size": 400,
-     "band": [70.65, 75.36], "anchor": "股息率分位", "percentile": 30.0,
+     "band": [70.05, 76.14], "anchor": "股息率分位", "percentile": 30.0,
      "expensiveness": "接近合理", "confidence": "reference"},
     {"key": "exchange", "name": "示例交易所", "primary": "hk00388", "calibration": "0388.HK",
      "market": "HK", "trade_currency": "HKD", "role": "holding", "price": 320.00,
@@ -146,7 +146,7 @@ def build_holdings_block() -> str:
     return "\n".join(lines)
 
 
-def build_bands_block() -> str:
+def build_bands_block(as_of: str) -> str:
     lines = []
     for c in DEMO_CODES:
         lines.append(f"  {c['primary']}:")
@@ -158,6 +158,13 @@ def build_bands_block() -> str:
         lines.append(f"    confidence: {c['confidence']}")
         if c["band"]:
             lines.append(f"    band: [{c['band'][0]}, {c['band'][1]}]")
+            # 基准价必须独立记账并带日期：只写 last_price 会让基准价随行情漂移，
+            # 上沿 = 现价×(1-d) 就退化成当日价的函数，区间再也追不上价格。
+            lines.append(f"    band_base_price: {c['price']}")
+            lines.append(f"    band_base_as_of: {as_of} 收盘")
+            # 下沿托底只认锚定日的 52 周低点；取最新快照会让下沿跟着新低一起下移。
+            lines.append(f"    low_52w_at_anchor: {c['low_52w']}")
+            lines.append("    low_52w_source: quotes.json low_52w（收盘口径，锚定日留档）")
         else:
             lines.append("    band: []")
             lines.append("    note: 不给买入区间，仅观察或按持仓单独处理")
@@ -212,7 +219,7 @@ def demo_values(root: Path) -> dict:
         "HK_CALENDAR": "hk",
         "CODES_BLOCK": build_watchlist_block(),
         "HOLDINGS_BLOCK": build_holdings_block(),
-        "BANDS_BLOCK": build_bands_block(),
+        "BANDS_BLOCK": build_bands_block(DEMO_DATE),
         "PEERS_BLOCK": build_peers_block(),
     }
 
