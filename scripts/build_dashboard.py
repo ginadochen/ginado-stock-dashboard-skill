@@ -433,6 +433,59 @@ def fmt_ts(ts):
         return "—"
 
 
+_KIND_LABEL = {"data": "数据发布", "decision": "议息/会议",
+               "policy_speech": "官员讲话", "holiday": "休市"}
+
+
+def _env_ref_date(macro, snap_date, wall_clock=True):
+    """倒计时的参照日。
+
+    macro.as_of 是「取数那天」，不是「今天」。快照隔日再打开页面时若仍以 as_of
+    为基准，昨天的事件会被算成「1 天后」——把已经过去的事说成未来（2026-11-25 修）。
+    所以 live 模式取 max(as_of, snap_date, 今天)。
+
+    demo 模式刻意用快照日：fixture 本来就定在过去，套上墙钟会让所有事件都「已过期」，
+    与 show_age=False 是同一条理由（演示数据不参与时效判定）。
+    """
+    base = None
+    for cand in (str((macro or {}).get("as_of") or "")[:10], str(snap_date or "")[:10]):
+        try:
+            d = date.fromisoformat(cand)
+        except (ValueError, TypeError):
+            continue
+        if base is None or d > base:
+            base = d
+    if wall_clock:
+        today = date.today()
+        if base is None or today > base:
+            base = today
+    return base
+
+
+def _next_event(cal, ref):
+    """按日期升序取日历里第一条不早于 ref 的事件。
+
+    events[] 与 next_publish 是两条独立记录：next_publish 只装「白名单数据发布」，
+    events 里混着议息、讲话这类非数据事件，且**不保证有序**（演示数据是 01-06 /
+    01-09 / 01-08），所以必须排序后再取，不能取 [0]。
+    """
+    if ref is None:
+        return None
+    evs = []
+    for e in as_list(cal.get("events")):
+        e = as_dict(e)
+        try:
+            d = date.fromisoformat(str(e.get("date")))
+        except (ValueError, TypeError):
+            continue
+        if d >= ref:
+            evs.append((d, str(e.get("time") or ""), e))
+    if not evs:
+        return None
+    evs.sort(key=lambda x: (x[0], x[1]))
+    return evs[0][2]
+
+
 def render_env_bar(macro, news, snap_date, show_age=True):
     """Always-visible strip: next release countdown + coverage summary.
 
@@ -441,22 +494,54 @@ def render_env_bar(macro, news, snap_date, show_age=True):
     """
     out = ['<div class="env-bar">']
     cal = as_dict((macro or {}).get("calendar"))
+    ref = _env_ref_date(macro, snap_date, wall_clock=show_age)
     nxt = as_dict(cal.get("next_publish"))
-    if nxt:
-        base = str((macro or {}).get("as_of") or snap_date)[:10]
-        days = None
+    nxt_days = None
+    if nxt and ref is not None:
         try:
-            days = (date.fromisoformat(str(nxt.get("date"))) - date.fromisoformat(base)).days
+            nxt_days = (date.fromisoformat(str(nxt.get("date"))) - ref).days
         except (ValueError, TypeError):
-            days = None
-        cd = f'<span class="countdown">{days} 天后</span>' if isinstance(days, int) and days >= 0 else ''
+            nxt_days = None
+
+    if nxt and (nxt_days is None or nxt_days >= 0):
         out.append('<span class="lab">下一个数据</span>')
         out.append(f'<span class="ev">{esc(nxt.get("event", "—"))}</span>')
         out.append(f'<span class="meta">{esc(nxt.get("region", "—"))} · {esc(nxt.get("date", "—"))} '
-                   f'{esc(nxt.get("time", ""))}</span>{cd}')
+                   f'{esc(nxt.get("time", ""))}</span>')
+        if isinstance(nxt_days, int):
+            out.append(f'<span class="countdown">'
+                       f'{"今天" if nxt_days == 0 else f"{nxt_days} 天后"}</span>')
+        else:
+            out.append('<span class="meta">日期无法解析</span>')
     else:
-        out.append('<span class="lab">下一个数据</span>')
-        out.append('<span class="meta">未覆盖：未来日历中无白名单事件，不按历史规律推算</span>')
+        # 声明的「下一个数据」已过期（或压根没有）→ 退到日历里真实的下一事件。
+        # 必须标明它不是白名单数据发布、不按历史规律推算，否则会把议息/讲话
+        # 混成「数据发布」，等于替日历编了一个口径。
+        ev = _next_event(cal, ref)
+        out.append('<span class="lab">下一事件</span>')
+        if ev:
+            kind = str(ev.get("kind") or "")
+            dd = None
+            try:
+                dd = (date.fromisoformat(str(ev.get("date"))) - ref).days
+            except (ValueError, TypeError):
+                dd = None
+            out.append(f'<span class="ev">{esc(ev.get("event", "—"))}</span>')
+            out.append(f'<span class="meta">{esc(ev.get("region", "—"))} · '
+                       f'{esc(ev.get("date", "—"))} {esc(ev.get("time", ""))}</span>')
+            if isinstance(dd, int):
+                out.append(f'<span class="countdown">'
+                           f'{"今天" if dd == 0 else f"{dd} 天后"}</span>')
+            out.append(f'<span class="meta">{esc(_KIND_LABEL.get(kind, "日历事件"))}'
+                       + ('（非数据发布，不推算）' if kind != "data" else '') + '</span>')
+        elif nxt:
+            # 有过期记录、日历里又没有未来事件：说清「过期」而不是「未覆盖」。
+            # 两者指引不同——「未覆盖」催人去配日历，「过期」催人去刷新快照。
+            out.append('<span class="meta">「'
+                       f'{esc(nxt.get("event", "—"))}」（{esc(nxt.get("date", "—"))}）'
+                       '已过期，日历中无后续事件，待刷新</span>')
+        else:
+            out.append('<span class="meta">未覆盖：未来日历中无白名单事件，不按历史规律推算</span>')
     out.append('<span class="spacer"></span>')
     cov = as_dict((macro or {}).get("coverage"))
     if cov:
