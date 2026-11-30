@@ -875,9 +875,9 @@
           "revenue": 942.0,
           "net_profit": -27.0,
           "rev_yoy": 0.8,
-          "np_yoy": -0.8,
+          "np_yoy": -126.34,
           "rev_yoy_q": 3.4,
-          "np_yoy_q": 2.4,
+          "np_yoy_q": 35.6,
           "gross": 43.0,
           "net_margin": -2.87,
           "roe": 13.0,
@@ -892,7 +892,8 @@
           "ocf_note": "演示数据：HKD 各期汇率未模拟，同比仅示意"
         }
       ],
-      "ocf_source": "demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）"
+      "ocf_source": "demo-fixture（虚构值，累计口径；单期 = 同财年差分，H1/Q1 取累计本身）",
+      "conclusion_headline": "上半年累计由盈转亏（-27.0 亿，上年同期 +102.5 亿），累计同比因此失真；但最新单季净利同比已收窄 35.6%，减值计提集中在上年同期，属修复初期而非持续恶化。判断应看单季趋势，累计口径仅作对照。"
     }
   },
   "valuation_snapshot": {

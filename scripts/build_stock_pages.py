@@ -476,7 +476,13 @@ def research_strip(res_md: Path, n_props: int, label: str) -> str:
 
 
 
-def conclusion_block(name, latest, conf, n_periods):
+def conclusion_block(name, latest, conf, n_periods, reference=False):
+    """首屏一句话结论。
+
+    reference=True 表示这句话是被当作**对照**渲染的：人工在
+    financials.<code>.conclusion_headline 写了覆盖结论，机械判定降级为小字参照。
+    机械判定任何时候都不删除——删掉就没有可审计的基准了，等于用人工判断抹掉规则。
+    """
     rev_yoy = latest.get("rev_yoy")
     np_yoy = latest.get("np_yoy")
     direction = "持平"
@@ -489,8 +495,11 @@ def conclusion_block(name, latest, conf, n_periods):
             direction = "整体持平"
     except (TypeError, ValueError):
         direction = "数据不足，不做方向判定"
+    lead = ('<b>机器判定</b>（累计口径自动生成，仅作对照；与上方结论冲突时以人工复核为准）　'
+            if reference else '<b>机器判定，需人工确认</b>　')
+    wrap = "src" if reference else "conclusion"
     return (
-        f'<div class="conclusion"><b>机器判定，需人工确认</b>　{esc(name)} 最新报告期 '
+        f'<div class="{wrap}">{lead}{esc(name)} 最新报告期 '
         f'<b>{esc(latest.get("period"))}</b>：营收同比 {signed(rev_yoy)}%、归母净利同比 {signed(np_yoy)}%，'
         f'{esc(direction)}。'
         f'结论基于结构化财务数字与近 {n_periods} 期趋势，'
@@ -717,7 +726,15 @@ def build_page(root: Path, code: str, name: str, info: dict, earnings: dict,
 
     h.append('<section class="card"><div class="card-head"><h2>一句话结论</h2>'
              '<span class="hint">规则生成，非投资建议</span></div>')
-    h.append(conclusion_block(name, newest, conf, len(periods)))
+    # 累计口径的机械判定会把「前三季由盈转亏、但最新单季大幅改善」读成「盈利显著恶化」。
+    # 允许在 financials.<code> 写 conclusion_headline 覆盖首屏结论，机械判定降级为对照，
+    # 既保证规则可审计，又不会被自动文案盖过人工复核。
+    _headline = str(as_dict(info).get("conclusion_headline") or "").strip()
+    if _headline:
+        h.append(f'<div class="conclusion" style="margin:10px 0 6px">{esc(_headline)}</div>')
+        h.append(conclusion_block(name, newest, conf, len(periods), reference=True))
+    else:
+        h.append(conclusion_block(name, newest, conf, len(periods)))
     if res_md is not None:
         h.append(research_strip(res_md, len(parse_props(res_md)),
                                 research_label(checks_all or {}, code)))
