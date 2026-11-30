@@ -392,6 +392,12 @@ def main() -> None:
     })
 
     if args.mode == "demo":
+        # demo 必须可重现：先清空 data/。否则改了演示快照的日期后，旧目录会残留，
+        # 审计同时读到新旧两份快照，结论取决于残留而不是配置——这类「看起来随机」的
+        # 差异排查成本极高。
+        if (root / "data").exists():
+            shutil.rmtree(root / "data")
+        (root / "data").mkdir(parents=True, exist_ok=True)
         snap = root / "data" / DEMO_DATE[:7] / DEMO_DATE
         snap.mkdir(parents=True, exist_ok=True)
         for fixture in sorted(DEMO.glob("*.json")):
@@ -401,6 +407,21 @@ def main() -> None:
             "source": "demo-fixture", "as_of": DEMO_DATE,
             "note": "all numbers in this instance are fictional",
         })
+        # 混合档快照：A 股已收盘、港股仍在交易（15:00 档的常态形态）。
+        # 只按 as_of 里的「收盘」二字判定的实现，会把这类快照整份排除；于是 15:00
+        # 用 A 股收盘价换锚后，审计拿前一交易日复算，报「不一致 1 只」——配置没错，
+        # 是审计看不见今天。价格与主快照完全一致，只验证「能不能看见」，不推动换锚。
+        # 日期刻意早于主快照：让看板顶部仍显示收盘档，避免演示成品变成盘中态。
+        mixed_day = "2025-12-31"
+        mixed_dir = root / "data" / mixed_day[:7] / mixed_day
+        mixed_dir.mkdir(parents=True, exist_ok=True)
+        mixed = json.loads((DEMO / "quotes.json").read_text(encoding="utf-8"))
+        mixed["as_of"] = f"{mixed_day} 15:00 盘中 · A 股已收盘、港股仍在交易（混合档）"
+        mixed["price_type"] = "mixed"
+        mixed["price_type_by_market"] = {"A": "close", "HK": "intraday"}
+        for _q in (mixed.get("quotes") or {}).values():
+            _q["price_type"] = "close" if _q.get("market") == "A" else "intraday"
+        write_json(mixed_dir / "quotes.json", mixed)
         # 四层分工的可选层：执行计划与论点放在 config/ 与 research/，不放进快照目录。
         # 它们是人工维护的判断，不随行情刷新；放进 data/YYYY-MM/DD/ 会被误当成每日快照。
         plans_src = DEMO / "accumulate-plans.yaml"

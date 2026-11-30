@@ -64,6 +64,36 @@ def is_close_snapshot(as_of) -> bool:
     return not any(k in s for k in ("非收盘", "盘中", "盘前", "集合竞价"))
 
 
+def is_mixed_close_snapshot(snap) -> bool:
+    """混合档：同一份快照里 A 股已收盘、港股仍在交易（15:00 档的常态）。
+
+    这类快照的 as_of 一定带「盘中」，会被 is_close_snapshot 整份排除。后果是：
+    15:00 档用 A 股收盘价完成了换锚，审计却拿前一交易日的收盘价复算，必然报
+    「不一致 1 只」——配置没错，是审计看不见今天。
+
+    判据不复用 as_of 文案，改看结构字段：price_type=mixed 且 A 市场为 close。
+    文案会随档位改写，结构字段才是稳定的。
+    """
+    if str((snap or {}).get("price_type") or "") != "mixed":
+        return False
+    pbm = (snap or {}).get("price_type_by_market") or {}
+    # 兼容两种形态：{"A": "close"} 与 ["A", "HK"]。后者等于「两个市场都同态」，
+    # 不该被当成 A 股收盘，故只在 dict 形态下取 A 的状态。
+    if not isinstance(pbm, dict):
+        return False
+    return str(pbm.get("A") or "") == "close"
+
+
+def quote_is_close(snap, quote) -> bool:
+    """该快照里这只票的价能否当收盘价用。
+
+    混合档只放行 quote 级 price_type=close 的标的（A 股），港股仍是盘中价不得入审计。
+    """
+    if not is_mixed_close_snapshot(snap):
+        return True
+    return str((quote or {}).get("price_type") or "") == "close"
+
+
 def parse_band(v) -> list[float] | None:
     """band 可能是 [lo, hi]，也可能是 "[lo, hi]" 字符串（零依赖 YAML 解析器的产物）。"""
     if isinstance(v, (list, tuple)) and len(v) == 2:
@@ -145,7 +175,11 @@ def band_rule(cfg) -> tuple[int, float, float, float]:
 # ---------------------------------------------------------------------------
 
 def scan_snapshots(root):
-    """返回 (最新快照 dict, 收盘档 [(日期, quotes)] 升序)。"""
+    """返回 (最新快照 dict, 收盘档 [(日期, 快照)] 升序)。
+
+    存整份快照而不是只存 quotes：混合档的判定要读快照级 price_type_by_market，
+    只留 quotes 会在 latest_close 里丢掉这个信息。
+    """
     snaps = []
     for path in (root / "data").glob("*/*/quotes.json"):
         try:
@@ -156,19 +190,21 @@ def scan_snapshots(root):
     snaps.sort(key=lambda x: x[0])
     closes = []
     for day, d in snaps:
-        if is_close_snapshot(d.get("as_of")):
-            try:
-                closes.append((date.fromisoformat(day), d.get("quotes") or {}))
-            except ValueError:
-                continue
+        if not (is_close_snapshot(d.get("as_of")) or is_mixed_close_snapshot(d)):
+            continue
+        try:
+            closes.append((date.fromisoformat(day), d))
+        except ValueError:
+            continue
     return (snaps[-1][1] if snaps else {}), closes
 
 
 def latest_close(closes, code):
-    """最近一个收盘档的收盘价及其日期。"""
-    for day, quotes in reversed(closes):
-        px = (quotes.get(code) or {}).get("price")
-        if px:
+    """最近一个可用收盘价及其日期。混合档只认 A 股 close 口径的标的。"""
+    for day, snap in reversed(closes):
+        q = (snap.get("quotes") or {}).get(code) or {}
+        px = q.get("price")
+        if px and quote_is_close(snap, q):
             return float(px), day
     return None, None
 
@@ -367,6 +403,24 @@ def self_test() -> None:
     assert is_close_snapshot("2026-01-05 16:00 收盘")
     assert not is_close_snapshot("2026-01-05 10:00 盘中 · 非收盘价")
     assert not is_close_snapshot("2026-01-05 09:20 盘前 · 集合竞价参考价（非成交价）")
+    # 混合档：as_of 带「盘中」本看不见，靠结构字段救回来
+    _mixed = {"price_type": "mixed",
+              "price_type_by_market": {"A": "close", "HK": "intraday"}}
+    _plain = {"price_type": "close",
+              "price_type_by_market": {"A": "close", "HK": "close"}}
+    assert not is_close_snapshot("2026-01-06 15:00 盘中 · A 股已收盘、港股交易中")
+    assert is_mixed_close_snapshot(_mixed)
+    assert not is_mixed_close_snapshot(_plain)
+    # 形态漂移防护：by_market 写成列表时不得误判成 A 股收盘
+    assert not is_mixed_close_snapshot(
+        {"price_type": "mixed", "price_type_by_market": ["A", "HK"]})
+    # 混合档放行 A 股 close、拦住港股 intraday
+    assert quote_is_close(_mixed, {"price_type": "close"})
+    assert not quote_is_close(_mixed, {"price_type": "intraday"})
+    assert not quote_is_close(_mixed, {})
+    # 非混合档一律放行，行为必须与改动前逐字一致
+    assert quote_is_close(_plain, {})
+    assert quote_is_close({}, {"price_type": "intraday"})
     # 换锚阈值与系数必须来自配置，不得写死在代码里
     assert band_rule({}) == (20, 0.10, 0.30, 0.03)
     assert band_rule({"method": {"base_price_rule": {

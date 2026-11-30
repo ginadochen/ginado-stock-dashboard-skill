@@ -20,11 +20,12 @@
 
 ```
 { source, as_of, currency, calibration_source, conflict_policy,
+  price_type, price_type_by_market,
   conflicts: [ {code, field, primary_value, calibration_value, reason} ],
   quotes: {
     "<主代码>": { name, price, prev_close, chg_pct, chg_ytd, volume_ratio,
                   pe_ttm, pb, dividend_yield, high_52w, low_52w,
-                  lot_size, trade_currency, status, time }
+                  lot_size, trade_currency, status, time, price_type }
   } }
 ```
 
@@ -37,6 +38,18 @@
   而 `as_of` 里但凡出现「非收盘价」这类否定式，就不能再按「含收盘两字」判成收盘档。
 - 盘前档额外带 `price_type`：`preopen_auction`（集合竞价参考价）或 `prev_close`
   （接口没给竞价价、只给了昨收）。后者必须再写 `status_note`，**不得把昨收当竞价价**。
+- **`price_type` 是结构字段，优先级高于 `as_of` 文案**（快照级与 quote 级都可写）：
+  `close`（当日收盘）、`close_backfilled`（事后回补的收盘）、`intraday`（盘中）、
+  `intraday_continuous_trade`（盘前已撮合、取到连续竞价成交价）、`preopen_auction`
+  （集合竞价参考价）、`mixed`（**混合档**：同一份快照里部分市场已收盘、部分仍在交易）。
+- **`price_type_by_market` 只在混合档必填**，形如 `{A: close, HK: intraday}`。写成列表
+  （`[A, HK]`）表示「两市场同态」，**不得**据此认定 A 股已收盘。
+- **为什么不能只看 `as_of`**：15:00 档的常态就是 A 股收盘、港股仍在交易，`as_of` 只能写成
+  「盘中」——只要写了「盘中」，按文案判定的审计就会把整份快照排除。结果是当天用 A 股收盘价
+  换了锚，审计却拿前一交易日复算，算出十几%的假偏离并要求再次换锚，最后报「不一致 1 只」。
+  文案是给人看的，结构字段才是给程序判的。
+- 混合档下**只有 quote 级 `price_type=close` 的标的**可以进收盘审计与换锚判定；`intraday`
+  的标的一律退回上一个收盘档取价。
 
 ### `valuation.json`
 
