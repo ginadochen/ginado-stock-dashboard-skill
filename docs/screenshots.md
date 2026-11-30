@@ -24,7 +24,7 @@ python scripts/build_stock_pages.py --root ../shot
 # 报告页不由本包生成，example/reports/ 下放的是预渲染的虚构示例
 ```
 
-# 2. 用无头浏览器按区块截图（1400 宽视口，deviceScaleFactor=2，最后缩到 1400 宽）
+# 2. 用无头浏览器按区块截图（1400 宽视口，deviceScaleFactor=1 直出）
 #    截图后放到 docs/screenshots/，文件名用 01- 到 10- 的前缀
 ```
 

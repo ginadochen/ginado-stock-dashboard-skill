@@ -543,13 +543,13 @@ summary{cursor:pointer;font-size:12.5px;font-weight:600;color:var(--text-2)}
 </section></div>
 <section class="card"><div class="card-head"><h2>口径与方法</h2><span class="hint">渐进式披露，按需展开</span></div>
 <details><summary>可接受价格带的算法</summary><div class="detail-body">估值锚映射 + 基准价折让 + 52 周低点托底，基准价带有效期。公式：d = max(0, (anchor_percentile - 50) / 100) * safety_factor + base_margin。<ul style="margin:8px 0 0 18px"><li>上沿 = 基准价 × (1 - d)，基准价不是现价</li><li>下沿 = max(上沿 × 0.92, 52周低点)</li><li>52 周低点 ≥ 上沿 时下沿退回 上沿 × 0.92，防止区间倒挂</li></ul><div style="margin-top:8px">基准价独立记账（<span class="mono">band_base_price</span> + <span class="mono">band_base_as_of</span>），<b>不是现价</b>；超 20 个交易日或收盘价偏离超 10% 需换锚，换锚只认收盘价、盘中价不触发。下沿托底只用<b>锚定日</b>的 52 周低点，股价后来创新低不追认——否则下沿会跟着价格一起下移。复算与审计：<span class="mono">scripts/recalc_buy_bands.py</span>。</div>每个区间带安全边际、触发确认条件、失效条件三件套；按行业选锚（红利看股息率分位、周期股看 PB 不用 PE、成长股看 PE/PEG），未盈利或次新标的不给区间。<b>到价不等于买点</b>。</div></details>
-<details><summary>数据源健康与自动降级</summary><div class="detail-body">自检时间：2026-11-30T23:24:15+08:00；校准源状态：<b>unknown</b>。取数前自检；不可用时跳过该源全部调用、不重试、不请求重连；恢复后自动补取真实分位、把参考级升回 standard 并重算区间。<b>禁止用 K 线价格分位冒充 PE/PB 历史分位</b>。</div></details>
+<details><summary>数据源健康与自动降级</summary><div class="detail-body">自检时间：2026-11-30T23:45:28+08:00；校准源状态：<b>unknown</b>。取数前自检；不可用时跳过该源全部调用、不重试、不请求重连；恢复后自动补取真实分位、把参考级升回 standard 并重算区间。<b>禁止用 K 线价格分位冒充 PE/PB 历史分位</b>。</div></details>
 <details><summary>三重币种与双源分歧</summary><div class="detail-body">财报记账本位币、股价交易币种、账户展示币种三者分离；跨市场只比比率与增速，不比绝对金额；A/H 按自然年季度对齐并标注周期差。双源冲突时两个值同时保留并标 conflict，禁止静默取一。汇率 HKDCNY = 0.85（demo-fixture (fictional)）。</div></details>
 <details><summary>未取到的数据</summary><div class="detail-body">10Y PE/PB percentile：hk00005、hk01299。原因：demo: 模拟校准源不可用。处理：保持 confidence: reference，禁止用价格分位冒充估值分位。一致预期若机构数为 0，标「平台测算值，非一手机构一致预期，需核实原文」。缺口标「未覆盖」不代表该指标为零或中性。</div></details>
 <details><summary>图表与页面规范</summary><div class="detail-body">分组柱状图 + 真实金额纵轴 + 0 线；柱端数值常显（按量级自适应精度、防重叠避让）；横轴每个报告期一个刻度，两级坐标（月份 + 年份分组带），首尾留白 ≥ 28；正值标柱顶、亏损标柱底。所有网页单文件自包含，不引用外链 CSS/JS。</div></details>
 </section>
 <div class="foot">
-<div class="src">数据来源：demo-fixture（2026-01-05 收盘）；估值分位：demo-fixture；财报：demo-fixture；区间：config/buy-bands.yaml。构建时间：2026-11-30T23:24:15+08:00。</div>
+<div class="src">数据来源：demo-fixture（2026-01-05 收盘）；估值分位：demo-fixture；财报：demo-fixture；区间：config/buy-bands.yaml。构建时间：2026-11-30T23:45:29+08:00。</div>
 <div>本页面全部为<b>虚构演示数据</b>，仅用于展示样式与交互，不代表任何真实行情或持仓。</div>
 <div style="margin-top:8px">免责声明：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</div>
 </div></div>
