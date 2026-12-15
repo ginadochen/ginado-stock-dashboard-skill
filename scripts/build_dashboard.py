@@ -708,6 +708,42 @@ def _next_event(cal, ref):
     return evs[0][2]
 
 
+def decision_chip(cal, nxt, ref):
+    """未来 ≤10 天内最近的决策事件（利率决议 / FOMC）chip，没有则返回空串。
+
+    2026-12-04 生产端首次在日历里取到 FOMC 条目时补的位（v0.8.1 同步进包）：此前
+    页面上除倒计时外看不到「提前 1 天会提醒」这条约束，因为 decision_events 一直是空。
+    与 next_publish 是同一条时不重复挂 chip，只在有 remind_on 时补「提醒：X（提前 1 天）」。
+    参照日 ref 与环境条一致（demo 模式取快照日），所以演示 fixture 里 2026-01-06 的
+    FOMC 事件照样稳定显示，不会因 fixture 日期在过去而被当成已过期。
+    """
+    if ref is None:
+        return ""
+    decs = []
+    for e in as_list(cal.get("decision_events")):
+        e = as_dict(e)
+        try:
+            d = date.fromisoformat(str(e.get("date")))
+        except (ValueError, TypeError):
+            continue
+        dd = (d - ref).days
+        if 0 <= dd <= 10:
+            decs.append((d, str(e.get("time") or ""), dd, e))
+    if not decs:
+        return ""
+    decs.sort(key=lambda x: (x[0], x[1]))
+    _d, _t, _dd, _e = decs[0]
+    _rem = str(_e.get("remind_on") or "").strip()
+    _nxt = as_dict(nxt)
+    if (str(_nxt.get("date") or ""), str(_nxt.get("event") or "")) == (
+            str(_e.get("date") or ""), str(_e.get("event") or "")):
+        return f'<span class="stat dec">提醒：{esc(_rem)}（提前 1 天）</span>' if _rem else ""
+    _when = "今天" if _dd == 0 else f"{_dd} 天后"
+    return ('<span class="stat dec"><i class="dot-s gap"></i>'
+            f'决策事件 {esc(_e.get("date"))} {esc(_e.get("event", "—"))}'
+            f'（{_when}' + (f' · {esc(_rem)} 提醒' if _rem else '') + '）</span>')
+
+
 def render_env_bar(macro, news, snap_date, show_age=True):
     """Always-visible strip: next release countdown + coverage summary.
 
@@ -764,6 +800,9 @@ def render_env_bar(macro, news, snap_date, show_age=True):
                        '已过期，日历中无后续事件，待刷新</span>')
         else:
             out.append('<span class="meta">未覆盖：未来日历中无白名单事件，不按历史规律推算</span>')
+    _dec_html = decision_chip(cal, nxt, ref)
+    if _dec_html:
+        out.append(_dec_html)
     out.append('<span class="spacer"></span>')
     cov = as_dict((macro or {}).get("coverage"))
     if cov:
@@ -1637,6 +1676,19 @@ def self_test() -> None:
     assert band_state(None, {}, 9.80, True, False) == ""
     assert "零成交" in band_state(_band, {"status": "reference_no_trade"}, 9.80, True, False)
     assert "需再跌" in band_state(_band, {}, 10.50, True, False)
+    # 决策事件 chip（v0.8.1）：≤10 天才挂、与 next_publish 同条不重复挂、过期不挂
+    _ref = date(2026, 1, 1)
+    _dec_cal = {"decision_events": [{"date": "2026-01-06", "event": "FOMC 议息会议"}]}
+    _dc = decision_chip(_dec_cal, {}, _ref)
+    assert "决策事件 2026-01-06 FOMC 议息会议" in _dc and "5 天后" in _dc, _dc
+    assert decision_chip({"decision_events": [{"date": "2026-01-20", "event": "x"}]}, {}, _ref) == ""
+    assert decision_chip({"decision_events": [{"date": "2025-12-30", "event": "x"}]}, {}, _ref) == ""
+    _same_nxt = {"date": "2026-01-06", "event": "FOMC 议息会议"}
+    assert "提醒：01-05" in decision_chip(
+        {"decision_events": [{"date": "2026-01-06", "event": "FOMC 议息会议", "remind_on": "01-05"}]},
+        _same_nxt, _ref)
+    assert decision_chip(_dec_cal, _same_nxt, _ref) == ""      # 同一条且无 remind_on → 不挂
+    assert decision_chip(_dec_cal, {}, None) == ""
     print("build_dashboard.py self-test OK")
 
 

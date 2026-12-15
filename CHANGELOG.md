@@ -2,6 +2,28 @@
 
 All notable changes to this project are documented here. Dates use `YYYY-MM-DD`.
 
+## [0.8.1] - 2026-12-15
+
+补一处展示缺口：宏观环境条此前没消费 `calendar.decision_events`。日历里明明有 FOMC 这类利率决议，页面上除「下一个数据」倒计时外看不到「提前 1 天提醒」这条约束。同步生产端 2026-12-04 的修复。
+
+### 新增
+
+- **环境条「决策事件」chip**（`decision_chip()`）。取未来 ≤10 天内最近的 `calendar.decision_events`（按日期+时间排序），渲染 `决策事件 <日期> <事件>（N 天后[ · <remind_on> 提醒]）`；与 `next_publish` 是同一条时不重复挂，有 `remind_on` 时改挂 `提醒：<日>（提前 1 天）`；已过期或 >10 天不挂。参照日与环境条一致（demo 模式取快照日），因此演示 fixture 里 2026-01-06 的 FOMC 演示事件稳定显示「1 天后」而不是「已过期」。
+- `references/data-contract.md`：`decision_events[]` 增可选字段 `time`、`remind_on`。
+- `example/dashboard/index.html` 由 demo 实例重建（新增决策事件 chip；其余差异仅构建时间）。
+
+### 说明（生产端另两处 12 月修复未搬）
+
+- 「已在区间内」确认措辞（生产 12-03）：包内 `band_state()` 自 v0.7.0 起就是按快照时段分支的独立实现（盘前 / 收盘 / 盘中三态 + 放量杀跌待确认），不存在固定句缺陷，无需改动。
+- Wind `not_used` 三态表述（生产 12-14）：包内 `source-health.json` 契约只有 `sources.calibration.status`（unknown / down / unavailable 等），没有 `effective_status=not_used` 这一态，不适用。
+
+### 验证
+
+- `build_dashboard.py --self-test` 通过（新增 6 条 `decision_chip` 断言）。
+- `build_dashboard.py --root .sandbox/demo` 重建成功，输出含「决策事件 2026-01-06 FOMC 议息会议（演示）（1 天后）」。
+- `recalc_buy_bands.py --root .sandbox/demo --self-test` OK；`privacy_check.py --root . --strict` 0 命中；`layout_check.py --root .sandbox/demo` OK。
+- 截图未重截（`docs/screenshots/01-home.png` 的环境条尚未含新 chip）。
+
 ## [0.8.0] - 2026-11-30
 
 这一版**不加新卡片、不改首页结构**，只修「审计和文案说了不真实的话」。三条都属正确性缺陷，与功能扩展不是一个量级，混在一起会让回归范围失控。

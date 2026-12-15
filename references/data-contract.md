@@ -171,7 +171,8 @@
   },
   "calendar": {
     "next_publish": { "region": "...", "event": "...", "date": "...", "time": "...", "matched": "..." },
-    "decision_events": [ { "region": "...", "date": "...", "event": "...", "kind": "decision" } ],
+    "decision_events": [ { "region": "...", "date": "...", "event": "...", "kind": "decision",
+                           "time": "（可选）", "remind_on": "（可选，提前提醒日，如 01-05）" } ],
     "events": [ { "region": "...", "date": "...", "time": "...", "event": "...", "kind": "data|policy_speech|other" } ]
   },
   "coverage": {
