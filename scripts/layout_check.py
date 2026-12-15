@@ -15,7 +15,7 @@ from pathlib import Path
 from common import resolve_root, add_root_arg
 
 ALLOWED_TOP = {"agent.md", "config", "state", "data", "reports", "dashboard",
-               "research", "tmp", "logs", "archive", ".workbuddy"}
+               "research", "docs", "tmp", "logs", "archive", ".workbuddy"}
 EXTERNAL = re.compile(r'<link\s+rel=["\']stylesheet["\']|<script\s+src=', re.I)
 
 

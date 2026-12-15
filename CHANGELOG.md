@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented here. Dates use `YYYY-MM-DD`.
 
+## [0.8.2] - 2026-12-15
+
+### 修复
+
+- `scripts/layout_check.py`：`ALLOWED_TOP` 顶层白名单补 `docs`。此前把本脚本用于带 `docs/`（方案文档、CHANGELOG）的实例目录时，会把 `docs` 误报为 `unexpected top-level entry`，只能跳过布局检查或手工删目录。
+
+### 验证
+
+- `layout_check.py --root .sandbox/demo` 通过；`build_dashboard.py --self-test` 与 `recalc_buy_bands.py --root .sandbox/demo --self-test` 通过。
+
 ## [0.8.1] - 2026-12-15
 
 补一处展示缺口：宏观环境条此前没消费 `calendar.decision_events`。日历里明明有 FOMC 这类利率决议，页面上除「下一个数据」倒计时外看不到「提前 1 天提醒」这条约束。同步生产端 2026-12-04 的修复。
