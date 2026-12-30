@@ -163,8 +163,10 @@
    推送不暴露持仓金额细节、不发布看板到公网。
    加仓相关推送附一句「先写 config/journal.yaml 的买入理由与失效条件」。
 8. 仅收盘汇总那次额外做：取基准指数收盘价，运行
-   python $ROOT/scripts/record_nav.py --root $ROOT --date <今日> ...
-   落盘 nav.json；不足 10 个交易日不画收益曲线。
+   python $ROOT/scripts/record_nav.py --root $ROOT --date <今日> --benchmark CODE=<基准收盘>
+   （默认自动模式由脚本读收盘 quotes.json 与 portfolio.yaml 自算总资产与市值；
+   仅当用户已确认当日净入金时附加 --cashflow <金额>，入金正出金负，其余情况保持 0）。
+   落盘 nav.json（含 TWR unit_nav）；不足 10 个交易日不画收益曲线。
    比对 dividends.json 的 ex_date，有新除权日则重算买入区间。
 9. 行业新闻取数（**只在启用了 config/industry-topics.yaml 时做，且仅 $NEWS_HOURS
    这两个整点做**，其余整点直接跳过本步）：

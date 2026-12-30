@@ -873,6 +873,17 @@ def build_page(root: Path, code: str, name: str, info: dict, earnings: dict,
                  f'（{esc(b.get("expensiveness", "—"))}；主锚 {esc(b.get("anchor", "—"))}；'
                  f'置信度 {esc(b.get("confidence", "—"))}）。'
                  f'失效观察：{esc(b.get("invalidation", "—"))}</div>')
+        if b.get("anchor_type") == "relative_ps" and isinstance(b.get("relative_ps"), dict):
+            rp = b["relative_ps"]
+            _cav = as_dict(b.get("anchor_detail")).get("caveat")
+            h.append('<div class="notice"><b>对标市销率锚（参考级）</b>　'
+                     f'ARR {esc(str(rp.get("target_arr_usd_yi", "—")))} 亿 × '
+                     f'P/S {esc(str(rp.get("applied_ps_lower", "—")))}–{esc(str(rp.get("applied_ps_upper", "—")))}x'
+                     f' × 汇率 {esc(str(rp.get("usd_hkd", "—")))} ÷ 总股本 '
+                     f'{esc(str(rp.get("shares_yi", "—")))} 亿股。'
+                     '区间由对标公式固定计算，<b>不随股价涨跌自动平移</b>，也不应由估值分位定期刷新覆盖。'
+                     + (f'口径与风险说明：{esc(str(_cav))}' if _cav else '')
+                     + '</div>')
     elif b.get("role") == "holding":
         h.append('<div class="notice"><b>持仓标的</b>　走补仓三档与摊薄计算器，'
                  '受分母（当前总资产）、整手、逐票上限与资金上限约束；'

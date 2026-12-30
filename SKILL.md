@@ -76,9 +76,14 @@ disable: false
 python scripts/build_dashboard.py    --root <实例目录>
 python scripts/build_stock_pages.py --root <实例目录>
 python scripts/recalc_buy_bands.py   --root <实例目录>   # 区间复算与换锚审计（只读）
+python scripts/record_nav.py         --root <实例目录> --date <YYYY-MM-DD> [--cashflow 0]   # 收盘净值（自动模式）
 ```
 
 - 区间锚在 `band_base_price`（配 `band_base_as_of` 与 `low_52w_at_anchor`），**不是现价**；距锚定日超 20 个交易日或收盘价偏离超 10% 必须换锚，换锚只认收盘价。`recalc_buy_bands.py` 末尾的「配置与复算不一致」必须为 0，它只报数、**不写回配置**。
+- **可选官方交易日历**：把 `config/trade-calendar-YYYY.json`（`{"hs": [...], "hk": [...]}` 日期数组）放进实例 `config/`，交易日数优先按官方日历日期端点计算；未覆盖区间退回本地收盘档计数并显式提示可能低估。
+- **对标市销率参考锚（`relative_ps`）**：未盈利/次新标的默认 `observe_only`；仅当用户明确拍板用可比公司 ARR × P/S 反推区间时，写 `anchor_type: relative_ps`、`confidence: reference` 与 `relative_ps` 参数块（字段见 `references/data-contract.md`）。审计按独立公式复算；**估值分位定期刷新必须跳过这类标的**，不得用分位公式改写或升回 `standard`。
+- **收盘净值与 TWR**：`record_nav.py` 默认自动按收盘快照 `quotes.json` + `portfolio.yaml` 自算市值与总资产（盘中快照拒绝写入），并按 `--cashflow`（当日净入金）链式计算 `unit_nav`（入金/出金不扭曲收益）；用户确认过当日入出金才传非零 `--cashflow`，确认过新现金总额可传 `--cash-override`（不改 `portfolio.yaml`）。旧的手工传参（`--total-assets --cash --position-value`）继续兼容。
+- 三个计算脚本均支持 `--self-test`（无需实例即可跑纯函数自检）。
 
 - `dashboard/index.html` 是**唯一固定入口**，覆盖更新、永不改名；企业微信收藏/浏览器书签不会失效。
 - `dashboard/stocks/<主代码>.html` 是个股财报详情页，固定路径、覆盖更新。详情页会渲染「现金流与利润含金量」卡；`earnings.json` 缺 `ocf` 字段时该卡降级为「未覆盖」，**不报错、不填 0、不用净利倒推**。单期口径（累计差分、财年首期取累计、缺上期留空）见 `references/data-contract.md`。

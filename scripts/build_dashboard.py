@@ -454,11 +454,16 @@ def confirm_flag(qq):
         v = float(raw_vr)
     except (TypeError, ValueError):
         return ""
+    # 港股/A 股休市档沿用上一交易日收盘价时，写「今日」会把旧涨跌幅读成当天行情；改标日期。
+    _day = "今日"
+    _as = str(as_dict(qq).get("as_of") or "")
+    if "休市" in _as and _as[:10].count("-") == 2:
+        _day = f"{_as[5:7]}-{_as[8:10]} 收盘"
     if c <= CONFIRM_DROP_PCT and v >= CONFIRM_VOL_RATIO:
-        return f"今日 {c:+.2f}%、量比 {v:.2f} → 放量杀跌，确认条件不成立"
+        return f"{_day} {c:+.2f}%、量比 {v:.2f} → 放量杀跌，确认条件不成立"
     if v < SHRINK_VOL_RATIO:
-        return f"今日 {c:+.2f}%、量比 {v:.2f} → 缩量"
-    return f"今日 {c:+.2f}%、量比 {v:.2f}"
+        return f"{_day} {c:+.2f}%、量比 {v:.2f} → 缩量"
+    return f"{_day} {c:+.2f}%、量比 {v:.2f}"
 
 
 def below_lower_note(px, band, qq):
@@ -876,15 +881,60 @@ def render_macro(macro):
     return out
 
 
-def render_news(news):
+def _parse_asof_ts(text):
+    """把 'YYYY-MM-DD HH:MM[:SS]' 或 ISO8601 快照时点转成本地时间戳；失败返回 None。"""
+    import re as _re
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    m = _re.search(r"(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2})?))?", raw)
+    if not m:
+        return None
+    norm = m.group(1) + (" " + (m.group(2) or "00:00:00") if m.group(2) else " 00:00:00")
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+        try:
+            return datetime.strptime(norm, fmt).timestamp()
+        except ValueError:
+            continue
+    return None
+
+
+def render_news(news, now_ts=None, wall_clock=True):
+    """行业新闻：A/B 直接列、C 折叠；live 模式窗口 cutoff 按当前构建时间滚动，超期转警示空态并留档。
+
+    踩坑修正：旧实现 cutoff = news["as_of"] - win*3600。一旦取数任务停跑，旧闻永远落在
+    「48 小时窗口」内冒充新新闻，且页面写着「本轮无命中」让人以为刚搜过。
+    - live（wall_clock=True）：now_ts 默认取真实当前时间，超期快照明确提示「未更新」。
+    - demo（wall_clock=False）：快照日期是固定 fixture，参照时点取快照自身 as_of，
+      保证演示数据里的 A/B/C 分层与「过滤掉 N 条」展示永远新鲜，且 HTML 不随构建日期漂移。
+    """
     items = as_list(news.get("items"))
-    win = news.get("window_hours", 48)
     try:
-        cutoff = datetime.fromisoformat(str(news.get("as_of"))).timestamp() - win * 3600
+        win = float(news.get("window_hours", 48))
     except (TypeError, ValueError):
-        cutoff = 0
-    live = [as_dict(i) for i in items if (as_dict(i).get("publish_time") or 0) >= cutoff]
+        win = 48.0
+    asof_ts = _parse_asof_ts(news.get("as_of"))
+    if now_ts is not None:
+        now_ts = float(now_ts)
+    elif wall_clock:
+        now_ts = datetime.now().timestamp()
+    else:
+        now_ts = asof_ts if asof_ts is not None else datetime.now().timestamp()
+    cutoff = now_ts - win * 3600
+    age_hours = max(0.0, (now_ts - asof_ts) / 3600) if (asof_ts is not None and wall_clock) else (0.0 if not wall_clock else None)
+    age_txt = (f"{age_hours / 24:.1f} 天" if age_hours is not None and age_hours >= 48
+               else (f"{int(age_hours)} 小时" if age_hours is not None and age_hours >= 1 else None))
+    stale_win = (age_hours is not None and age_hours >= win) or (age_hours is None and not items)
+
+    def _ts(item):
+        try:
+            return float(as_dict(item).get("publish_time") or 0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    live = [as_dict(i) for i in items if _ts(i) >= cutoff]
     groups = {t: [i for i in live if i.get("tier") == t] for t in ("A", "B", "C")}
+    win_label = str(int(win)) if float(win).is_integer() else f"{win:g}"
 
     def row(i, tier):
         url = i.get("url") or ""
@@ -900,33 +950,59 @@ def render_news(news):
                 f'<div><div class="news-title">{head}</div>'
                 f'<div class="news-meta">{"".join(bits)}</div></div></div>')
 
+    _mode_txt = "按当前时间计算" if wall_clock else "按快照时点计算（演示）"
+    _hint = (f'{win_label} 小时窗口（{_mode_txt}）· 取数 {esc(str(news.get("as_of", "—")))}'
+             if not stale_win else f'新闻超期未更新 · 最后取数 {esc(str(news.get("as_of", "—")))}')
     out = ['<section class="card"><div class="card-head">'
            '<h2>行业新闻 · 只看跟自己有关的</h2>'
-           f'<span class="hint">{win} 小时窗口 · 语义检索结果已本地复检</span></div>']
-    for key, label in (("A", "个股相关"), ("B", "细分行业")):
-        pool = groups[key]
-        out.append(f'<div class="news-group"><div class="news-group-h">{label} · {key} 类 · {len(pool)} 条</div>')
-        if pool:
-            out.extend(row(i, key.lower()) for i in pool)
-        else:
-            out.append('<div class="news-empty">本轮无命中。宁可空着，也不放宽词表凑数。</div>')
-        out.append('</div>')
-    if groups["C"]:
-        out.append(f'<details><summary>板块与背景 · C 类 · {len(groups["C"])} 条（已折叠，避免刷屏）'
-                   '</summary><div class="detail-body">')
-        out.extend(row(i, "c") for i in groups["C"])
+           f'<span class="hint">{_hint}</span></div>']
+
+    def render_tiers(aa, bb, cc, empty_reason):
+        _o = []
+        for key, label, pool in (("A", "个股相关", aa), ("B", "细分行业", bb)):
+            _o.append(f'<div class="news-group"><div class="news-group-h">{label} · {key} 类 · {len(pool)} 条</div>')
+            if pool:
+                _o.extend(row(i, key.lower()) for i in pool)
+            else:
+                _o.append(f'<div class="news-empty">{esc(empty_reason)}</div>')
+            _o.append('</div>')
+        if cc:
+            _o.append(f'<details><summary>板块与背景 · C 类 · {len(cc)} 条（已折叠，避免刷屏）'
+                      '</summary><div class="detail-body">')
+            _o.extend(row(i, "c") for i in cc)
+            _o.append('</div></details>')
+        return _o
+
+    if stale_win:
+        _age_phrase = f"已 {age_txt}未更新" if age_txt else "取数时点异常"
+        out.append(f'<div class="notice attention"><b>行业新闻{_age_phrase}</b>　'
+                   f'最后取数 {esc(str(news.get("as_of", "—")))}，当前 {win_label} 小时窗口内有效新闻 <b>0 条</b>'
+                   f'（旧批次 {len(items)} 条均已超出 {win_label} 小时）。'
+                   '这不是「近期无新闻」，而是取数任务未运行或已超期；恢复取数后本卡自动刷新。</div>')
+        _all = {t: [as_dict(i) for i in items if as_dict(i).get("tier") == t] for t in ("A", "B", "C")}
+        out.append(f'<details><summary>最后一批新闻留档（取数 {esc(str(news.get("as_of", "—")))}，'
+                   f'A{len(_all["A"])} / B{len(_all["B"])} / C{len(_all["C"])}，均已超出窗口期）</summary>'
+                   '<div class="detail-body">')
+        out.extend(render_tiers(_all["A"], _all["B"], _all["C"], "本批无此分类"))
         out.append('</div></details>')
-    ex = as_list(news.get("excluded"))
-    if ex:
-        out.append(f'<details><summary>本轮过滤掉 {len(ex)} 条（点开看理由）</summary><div class="detail-body">')
-        for e in ex:
-            e = as_dict(e)
-            out.append(f'· {esc(e.get("title", ""))}<br>'
-                       f'<span style="color:var(--text-3)">{esc(e.get("reason", ""))}</span><br>')
-        out.append('</div></details>')
+    else:
+        if age_hours is not None and age_hours > 24:
+            out.append(f'<div class="notice attention"><b>新闻非最新批次</b>　'
+                       f'最后取数在 {age_txt}前（{esc(str(news.get("as_of", "—")))}），超过 24 小时提醒线；'
+                       f'下方仅列当前 {win_label} 小时窗口内的条目。</div>')
+        out.extend(render_tiers(groups["A"], groups["B"], groups["C"],
+                                f"当前 {win_label} 小时窗口内无命中。宁可空着，也不放宽词表凑数。"))
+        ex = as_list(news.get("excluded"))
+        if ex:
+            out.append(f'<details><summary>本轮过滤掉 {len(ex)} 条（点开看理由）</summary><div class="detail-body">')
+            for e in ex:
+                e = as_dict(e)
+                out.append(f'· {esc(e.get("title", ""))}<br>'
+                           f'<span style="color:var(--text-3)">{esc(e.get("reason", ""))}</span><br>')
+            out.append('</div></details>')
     out.append(f'<div class="src">来源 {esc(news.get("source", "—"))}；取数 {esc(news.get("as_of", "—"))}；'
                f'词表 config/industry-topics.yaml。只给标题、来源、时间与命中词，'
-               '不摘录正文、不展示研报结论、不判断利好利空。</div>')
+               '不摘录正文、不展示研报结论、不判断利好利空；窗口 cutoff 按构建时点滚动计算。</div>')
     out.append('</section>')
     return out
 
@@ -1391,7 +1467,10 @@ def build(root: Path) -> str:
         role = str(c.get("role", "watch"))
         band = parse_band(b.get("band"))
         conf = str(b.get("confidence", ""))
-        gap_mark = badge("参考级", "ref") if conf == "reference" else ""
+        if b.get("anchor_type") == "relative_ps":
+            gap_mark = badge("参考级 · 对标P/S", "ref")
+        else:
+            gap_mark = badge("参考级", "ref") if conf == "reference" else ""
         if role == "observe_only":
             band_txt = "— 仅观察"
         elif band:
@@ -1457,7 +1536,7 @@ def build(root: Path) -> str:
     div = snap["dividends"]
     # ---------- industry news (optional) ----------
     if news_snap:
-        h.extend(render_news(news_snap))
+        h.extend(render_news(news_snap, wall_clock=not is_demo))
 
     h.append('<section class="card"><div class="card-head"><h2>分红日历</h2>'
              '<span class="hint">仅已实施派息，不虚构未来除权日</span></div>')
@@ -1689,6 +1768,48 @@ def self_test() -> None:
         _same_nxt, _ref)
     assert decision_chip(_dec_cal, _same_nxt, _ref) == ""      # 同一条且无 remind_on → 不挂
     assert decision_chip(_dec_cal, {}, None) == ""
+    # 休市档：带休市日期的不写「今日」，普通交易日仍写「今日」
+    assert confirm_flag({"chg_pct": -4.0, "volume_ratio": 1.8,
+                         "as_of": "2026-12-24 收盘（休市沿用）"}).startswith("12-24 收盘")
+    assert confirm_flag({"chg_pct": -4.0, "volume_ratio": 1.8,
+                         "as_of": "2026-12-30 收盘"}).startswith("今日")
+    # 新闻滚动窗口：cutoff 按 now_ts 而不是快照 as_of 计算
+    import time as _time
+    _t0 = _time.mktime((2026, 12, 30, 12, 0, 0, 0, 0, -1))
+    assert _parse_asof_ts("2026-12-30 12:00") == _t0
+    assert _parse_asof_ts("2026-12-30T12:00:00") == _t0
+    assert _parse_asof_ts("坏日期") is None
+    # 快照 4 小时前取的：48 小时前（快照时点外、now 窗口内）无，47 小时前有 → 保留
+    _fresh_news = {
+        "as_of": "2026-12-30 08:00", "window_hours": 48,
+        "items": [
+            {"tier": "A", "title": "窗口内条目", "publish_time": int(_t0 - 47 * 3600)},
+            {"tier": "A", "title": "超窗旧条目", "publish_time": int(_t0 - 49 * 3600)},
+        ],
+    }
+    _html = "\n".join(render_news(_fresh_news, now_ts=_t0))
+    assert "窗口内条目" in _html and "超窗旧条目" not in _html
+    assert "按当前时间计算" in _html
+    # 快照 72 小时未更新（停在旧批次）：旧条目不得平铺，也不得写「本轮无命中」
+    _stale_news = {
+        "as_of": "2026-12-27 11:00", "window_hours": 48,
+        "items": [{"tier": "A", "title": "三天前旧闻", "publish_time": int(_t0 - 72 * 3600)}],
+    }
+    _shtml = "\n".join(render_news(_stale_news, now_ts=_t0))
+    assert "未更新" in _shtml and "最后一批新闻留档" in _shtml
+    assert "不是「近期无新闻」" in _shtml and "本轮无命中" not in _shtml
+    # 超期留档里的旧闻放在折叠 details 内，主区域 0 条
+    assert _shtml.index("三天前旧闻") > _shtml.index("<details>")
+    # demo 模式（wall_clock=False）：不随真实时钟判超期，窗口内 fixture 与 excluded 照常展示
+    _demo_news = {"as_of": "2026-01-05 15:00", "window_hours": 48,
+                  "items": [{"tier": "A", "title": "演示窗口内新闻", "publish_time": int(_t0 - 300 * 24 * 3600)}],
+                  "excluded": [{"title": "演示排除条目", "reason": "演示理由"}]}
+    # 构造一条紧贴快照时点的 fixture
+    _d_ts = _parse_asof_ts("2026-01-05 15:00")
+    _demo_news["items"][0]["publish_time"] = int(_d_ts - 3600)
+    _dhtml = "\n".join(render_news(_demo_news, wall_clock=False))
+    assert "演示窗口内新闻" in _dhtml and "演示排除条目" in _dhtml
+    assert "未更新" not in _dhtml and "按快照时点计算（演示）" in _dhtml
     print("build_dashboard.py self-test OK")
 
 

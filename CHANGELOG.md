@@ -2,6 +2,40 @@
 
 All notable changes to this project are documented here. Dates use `YYYY-MM-DD`.
 
+## [0.9.0] - 2026-12-30
+
+从私有生产实例（12-15 至 12-30 的迭代）反哺**通用**能力。严格保持本包边界：本地静态 HTML、不发布公网、零第三方依赖可跑 demo、`--root` 显式传参、不含任何真实持仓与账户数据。所有新增逻辑均补 `--self-test` 单元断言。
+
+### 修复
+
+- **新闻窗口按当前时间滚动，不再锚定上次取数 `as_of`**（`scripts/build_dashboard.py` `render_news`）：旧实现 `cutoff = as_of − window_hours`，取数任务停跑后旧闻永远落在窗口内冒充新新闻，空列表还写「本轮无命中」。现改为 `cutoff = now_ts − window_hours`（`now_ts` 可注入参数便于确定性测试）；新增 `_parse_asof_ts` 兼容 `YYYY-MM-DD HH:MM` 与 ISO8601；快照年龄 ≥ 窗口时显示「行业新闻已 N 小时/天未更新」警示与「这不是近期无新闻」说明，最后一批新闻折叠在 `<details>` 留档（不平铺、不写「本轮无命中」）；24h 未更新但未超窗口时提示「新闻非最新批次」。`demo` 模式参照时点取快照自身 `as_of`（与 `render_env_bar` 的 `show_age` 约定一致），避免固定日期 fixture 在真实时钟下被判超期而隐藏 A/B/C 与 `excluded` 演示分支。
+- **休市档确认标记不写「今日」**（`confirm_flag`）：quote 的 `as_of` 含「休市」时，涨跌幅标签改用 `MM-DD 收盘`，避免休市沿用上一交易日收盘价被读成当天行情。
+- **跨年交易日覆盖按日期端点判定**（`scripts/recalc_buy_bands.py`）：新增 `load_trade_calendar(root)` 与 `count_trade_days(closes, since, calendar, market, until)`（返回 `(days, source)`），支持 `config/trade-calendar-*.json`（`hs` / `hk` 数组，多年度合并取并集）。只有 `[min(days), max(days)]` 完整覆盖 `[since, until]` 才按官方日历计数，否则退回本地收盘档并在审计报告显式提示「可能低估」。
+
+### 新增
+
+- **`relative_ps` 对标市销率参考锚**（用于未盈利 / 上市不足一年、PE 与历史分位失真，且人工拍板用可比公司 ARR × P/S 反推的场景）：
+  - `recalc_buy_bands.py`：新增 `compute_relative_ps(entry)`，公式 `ARR × P/S × 汇率 ÷ 总股本`；`audit()` 对该类型单独复算并比对配置 `band`（`--strict` 下不一致退出码 1），不要求 `band_base_price` / 52 周低点托底、不走 `(1-d)` 分位公式、不触发换锚；`render()` 单独打印对标行。自检覆盖公式、股本 ≤ 0 拒绝。
+  - `build_dashboard.py`：观察池对 `anchor_type == "relative_ps"` 显示 `参考级 · 对标P/S` 徽标。
+  - `build_stock_pages.py`：区间卡下方渲染对标市销率参数块（ARR、P/S 区间、汇率、股本）、「不随股价平移、不应被估值分位刷新覆盖」提示与 `anchor_detail.caveat`。
+- **`record_nav.py` 重写：自动收盘自算 + 链式 TWR 单位净值**（零 PyYAML 强依赖，走 `common.load_yaml` / `load_json`）：
+  - 不传 `--total-assets` 时自动模式：读 `data/YYYY-MM/<date>/quotes.json`（校验收盘确认，盘中/盘前/集合竞价拒绝写入且不生成文件）与 `config/portfolio.yaml`（`holdings[].code/shares/trade_currency`），按 `shares × 收盘价 × 币种汇率 + 现金` 算市值与总资产（港币汇率优先级 `--fx-rate` > 快照 `fx_hkdcny` > `fx.rate`；人民币持仓汇率恒 1；现金优先级 `--cash-override` > `account.cash_total_cny` > `account.available`）。
+  - 链式 TWR `unit_nav` 与 `--cashflow`（净入金，入金正出金负）：`u_t = u_{t-1} × (总资产_t − 净入金_t) / 上日总资产`（链首 1.0，同日重跑幂等）；`day_pnl_cny` 未显式传时 = `总资产_t − 上日总资产 − 净入金_t`。手工模式继续兼容，`--self-test` 支持免 `--root` 运行。
+- **配置模板与契约文档**：`buy-bands.yaml.example` 增加交易日历与 `relative_ps` 字段说明；`industry-topics.yaml.example` 增加可选 `ah_aliases`（同发行人 A/H 双向代码显式映射）并明确 A 类判据收紧为 watchlist 或 `ah_aliases`（peers 纯同业不冒充本股）；`data-contract.md`（`nav.json` 新字段与 TWR、`ah_aliases`、新闻滚动 cutoff、`relative_ps` 契约）、`methodology.md`（未盈利/次新选锚条件）、`pitfalls.md`（第 49–51 条：新闻 cutoff 锚定旧 `as_of`、跨年日历年份集合误判、参考锚被分位刷新冲掉）、`automation-prompts.md`（收盘净值调用示例）与 `SKILL.md` 同步。
+
+### 生产端改动中明确**未**搬进本包的
+
+- **Cloudflare Workers 托管、公网发布脚本与 PIN 门**（`publish_cloudflare.py` 等）：绑定个人 CF 账号与域名，且违反本 skill「不发布公网」的核心边界。
+- **真实持仓、现金、个人标的的区间与对标测算备忘、`docs/` 方案文档**：含私人财务信息，绝不进开源包（本包实例数据全部来自虚构 `assets/demo/`）。
+- **生产端新增的几个直接改写 `config/` 的自动化脚本**（`apply_valuation_refresh.py`、`rebase_denominator.py` 等）：与本包「自动化不直接改 `config/`，配置由人工或明确授权会话先读后写」的约束冲突；只把其中无副作用的公式复算/审计规则提炼进只读脚本。2027 年的具体交易日日期数据也未预置（机制支持用户自放 `trade-calendar-YYYY.json`）。
+
+### 验证
+
+- `build_dashboard.py --self-test`、`recalc_buy_bands.py --self-test`、`record_nav.py --self-test` 全部通过（新增滚动新闻窗口/休市标签/跨年日历端点/`relative_ps` 复算/TWR 出入金中性等断言）。
+- 离线 demo 全流程（`instance.py` → `build_dashboard.py` → `build_stock_pages.py` → `recalc_buy_bands.py` → `layout_check.py` → `privacy_check.py`）通过；`example/dashboard/` 已用最新 demo 重建。
+- 另在临时目录实测：带 `relative_ps` 标的的实例 `recalc_buy_bands.py --strict` 复算一致通过；`record_nav.py` 对 demo 持仓自动模式写入成功且同日重跑幂等。
+- `privacy_check.py --root . --strict`（另附私有真实自选代码组合参数扫描）0 命中；模板/文档硬编码扫描、脚本路径推断扫描、内联 JS `node --check`、`compileall` 全部通过。
+
 ## [0.8.2] - 2026-12-15
 
 ### 修复

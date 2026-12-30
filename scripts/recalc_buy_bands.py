@@ -209,9 +209,81 @@ def latest_close(closes, code):
     return None, None
 
 
-def count_trade_days(closes, since) -> int:
-    """base 之后已发生的交易日数。以本地收盘档快照为日历，缺档会低估。"""
-    return sum(1 for day, _ in closes if since and day > since)
+def market_of(code) -> str:
+    """代码前缀判断交易日历市场：hk → 港股（hk），其余按沪深 A 股（hs）。"""
+    return "hk" if str(code or "").lower().startswith("hk") else "hs"
+
+
+def load_trade_calendar(root) -> dict:
+    """读实例 config/trade-calendar-*.json → {"hs": set(date), "hk": set(date)}（多年度取并集）。
+
+    文件为可选；结构为 {"hs": ["2026-01-02", ...], "hk": [...]}（可带 source 等元字段）。
+    缺文件或年份未覆盖时审计自动退回收盘快照计数并在报告中显式提示可能低估，不静默当准确值。
+    """
+    cal = {}
+    for path in sorted((root / "config").glob("trade-calendar-*.json")):
+        try:
+            d = load_json(path)
+        except Exception:
+            continue
+        if not isinstance(d, dict):
+            continue
+        for mkt in ("hs", "hk"):
+            for x in (d.get(mkt) or []):
+                try:
+                    cal.setdefault(mkt, set()).add(date.fromisoformat(str(x)[:10]))
+                except ValueError:
+                    continue
+    return cal
+
+
+def count_trade_days(closes, since, calendar=None, market="hs", until=None):
+    """返回 (days, source)：source = calendar（官方日历）或 snapshots（本地收盘档回退，可能低估）。
+
+    区间口径：不含 since 当日、含 until（默认 closes 最后一天）。
+    覆盖判定按「日期端点」而不是「年份集合」：只有 min(days_set) <= since 且 until <= max(days_set)
+    才按官方日历计数。旧版若只比年份集合，跨年进入已建档但只录了一半的年份会误判已覆盖。
+    """
+    if not since:
+        return 0, "snapshots"
+    if until is None:
+        until = closes[-1][0] if closes else since
+    days_set = (calendar or {}).get(market) or set()
+    if days_set and min(days_set) <= since and until <= max(days_set):
+        return sum(1 for d in days_set if since < d <= until), "calendar"
+    return sum(1 for day, _ in closes if since < day <= until), "snapshots"
+
+
+def compute_relative_ps(entry):
+    """可比公司市销率相对估值锚（用于未盈利 / 上市不足一年、PE 或历史分位失真的标的）。
+
+    配置 buy-bands.yaml 该标的条目：
+        anchor_type: relative_ps
+        confidence: reference        # 固定参考级，不得自动升为 standard
+        band: [下沿, 上沿]
+        relative_ps:
+          target_arr_usd_yi: 28.5    # 目标年化经常性收入 ARR（亿美元，单位可自定但须统一）
+          applied_ps_lower: 8.0      # 采用市销率下界（倍）
+          applied_ps_upper: 9.5      # 采用市销率上界（倍）
+          usd_hkd: 7.8403            # 美元折港币汇率
+          shares_yi: 4.8758809       # 总股本（亿股）
+    区间 = ARR × P/S 倍数 × 汇率 ÷ 总股本。按输入币种单位成对约定：上方默认亿美元/亿股→每股港元；
+    若用人民币 ARR 可直接传 usd_hkd 为目标币种汇率（参数名保留兼容，见 method_note 说明）。
+    该锚不随股价涨跌自动平移，不走 (1-d)×基准价 与 52 周低点托底，也不参与分位定期刷新。
+    """
+    rp = entry.get("relative_ps") or {}
+    arr = float(rp["target_arr_usd_yi"])
+    ps_lo = float(rp["applied_ps_lower"])
+    ps_up = float(rp["applied_ps_upper"])
+    fx = float(rp["usd_hkd"])
+    sh = float(rp["shares_yi"])
+    if sh <= 0 or ps_lo <= 0 or ps_up <= 0 or fx <= 0:
+        raise ValueError("relative_ps 的股本、市销率倍数与汇率必须为正数")
+    lo = round(arr * ps_lo * fx / sh, 2)
+    up = round(arr * ps_up * fx / sh, 2)
+    src = (f"相对市销率锚：ARR {arr:g}亿 × P/S {ps_lo:g}–{ps_up:g}x × 汇率 {fx:g} ÷ 股本 {sh:g}亿"
+           "（固定参考锚，不随股价平移、不走 52 周低点托底）")
+    return lo, up, src
 
 
 # ---------------------------------------------------------------------------
@@ -225,6 +297,7 @@ def audit(root):
 
     latest_snap, closes = scan_snapshots(root)
     quotes = latest_snap.get("quotes") or {}
+    calendar = load_trade_calendar(root)
 
     # 最新估值分位：按 as_of 排序取最新（不按目录名，同名快照里 as_of 才是事实）
     val_map, val_asof, best = {}, None, None
@@ -246,6 +319,33 @@ def audit(root):
         band_cfg = parse_band(e.get("band"))
         if band_cfg is None:
             continue
+
+        # relative_ps 对标市销率参考锚：独立公式复算，不要求 band_base_price，不随股价/分位平移
+        if e.get("anchor_type") == "relative_ps":
+            cur = (quotes.get(code) or {}).get("price")
+            cur = float(cur) if cur else None
+            try:
+                lo_ps, up_ps, src_ps = compute_relative_ps(e)
+            except (KeyError, TypeError, ValueError) as exc:
+                rows.append({"code": code, "name": e.get("name"),
+                             "error": f"relative_ps 参数缺失或非法：{exc}"})
+                continue
+            rows.append({
+                "code": code, "name": e.get("name"), "anchor_type": "relative_ps",
+                "base": None, "base_asof": None, "close": None, "close_day": None,
+                "trade_days": None, "day_src": "n/a", "drift_pct": None,
+                "rebase": False, "rebase_reason": "",
+                "anchor": e.get("anchor"), "pct_old": None, "pct_new": None,
+                "d_old": None, "d_new": None,
+                "low52": None, "low52_anchor": None, "low52_latest": None,
+                "band_old": [lo_ps, up_ps], "band_cfg": band_cfg,
+                "band_new": [lo_ps, up_ps], "lower_src": src_ps,
+                "price": cur,
+                "in_band_new": bool(cur and lo_ps <= cur <= up_ps),
+                "below_new": bool(cur and cur < lo_ps),
+            })
+            continue
+
         base = e.get("band_base_price")
         base_txt = e.get("band_base_as_of")
         if base is None:
@@ -265,7 +365,7 @@ def audit(root):
             px_day = None
 
         drift = (px / base - 1) if (px and base) else None
-        days = count_trade_days(closes, base_asof)
+        days, day_src = count_trade_days(closes, base_asof, calendar, market_of(code))
         reasons = []
         if base_asof is None:
             reasons.append("缺 band_base_as_of，无法判定有效期")
@@ -305,11 +405,13 @@ def audit(root):
         rows.append({
             "code": code,
             "name": e.get("name"),
+            "anchor_type": e.get("anchor_type") or "valuation_percentile",
             "base": base,
             "base_asof": str(base_asof) if base_asof else None,
             "close": px,
             "close_day": str(px_day) if px_day else None,
             "trade_days": days,
+            "day_src": day_src,
             "drift_pct": round(drift * 100, 2) if drift is not None else None,
             "rebase": bool(reasons),
             "rebase_reason": "；".join(reasons),
@@ -354,6 +456,13 @@ def render(res) -> str:
     for r in ok:
         state = ("在区间内" if r["in_band_new"]
                  else ("跌破下沿" if r["below_new"] else "高于上沿"))
+        if r.get("anchor_type") == "relative_ps":
+            cfg_txt = f"[{r['band_cfg'][0]:.2f}, {r['band_cfg'][1]:.2f}]"
+            new_txt = f"[{r['band_new'][0]:.2f}, {r['band_new'][1]:.2f}]"
+            out.append(f"{str(r['name'] or r['code'])[:4]:<8}└ 对标市销率参考锚：区间(配置) {cfg_txt}"
+                       f" / 区间(复算) {new_txt}｜现价 {(r['price'] or 0):.2f} {state}")
+            out.append(f"{'':8}└ {r['lower_src']}")
+            continue
         old_pct = r["pct_old"]
         pcts = (f"{float(old_pct):.2f}→{float(r['pct_new']):.2f}"
                 if old_pct is not None else f"—→{float(r['pct_new']):.2f}")
@@ -367,6 +476,9 @@ def render(res) -> str:
         if r["rebase"]:
             out.append(f"{'':8}└ 换锚触发：{r['rebase_reason']}；"
                        f"新基准价 {r['close']}（{r['close_day'] or '—'} 收盘）")
+        if r.get("day_src") == "snapshots" and r.get("base_asof"):
+            out.append(f"{'':8}└ ⚠ 基准日 {r['base_asof']} 至目标交易日区间未被官方交易日历完整覆盖"
+                       f"（config/trade-calendar-*.json），交易日按本地收盘档估算（{r['trade_days']} 天，可能低估）")
         out.append(f"{'':8}└ 下沿来源：{r['lower_src']}｜52 周低（锚定日）"
                    f"{r['low52_anchor'] if r['low52_anchor'] is not None else '缺档→用最新'} "
                    f"／最新 {r['low52_latest']}"
@@ -426,6 +538,40 @@ def self_test() -> None:
     assert band_rule({"method": {"base_price_rule": {
         "base_max_trade_days": 15, "base_max_drift": 0.08},
         "safety_factor": 0.25, "base_margin": 0.02}}) == (15, 0.08, 0.25, 0.02)
+    # 相对市销率锚：ARR 10亿 × P/S 2–3x × 汇率 8 ÷ 股本 2亿 = [80.0, 120.0]
+    _rp_entry = {"relative_ps": {"target_arr_usd_yi": 10, "applied_ps_lower": 2,
+                                 "applied_ps_upper": 3, "usd_hkd": 8, "shares_yi": 2}}
+    assert compute_relative_ps(_rp_entry)[:2] == (80.0, 120.0)
+    try:
+        compute_relative_ps({"relative_ps": {"target_arr_usd_yi": 10, "applied_ps_lower": 2,
+                                             "applied_ps_upper": 3, "usd_hkd": 8, "shares_yi": 0}})
+        raise AssertionError("股本为 0 必须拒绝")
+    except ValueError:
+        pass
+    # 交易日计数：区间覆盖按日期端点而非年份集合，跨 2026→2027 完整覆盖 vs 缺端点回退
+    _cross_cal = {"hs": {date(2026, 12, 31), date(2027, 1, 4), date(2027, 1, 5)}, "hk": set()}
+    _cross_closes = [(date(2026, 12, 31), {}), (date(2027, 1, 5), {})]
+    assert count_trade_days(_cross_closes, date(2026, 12, 31), _cross_cal, "hs",
+                            until=date(2027, 1, 5)) == (2, "calendar")
+    assert count_trade_days(_cross_closes, date(2026, 12, 30), _cross_cal, "hs",
+                            until=date(2027, 1, 5))[1] == "snapshots"
+    assert count_trade_days(_cross_closes, date(2026, 12, 31), _cross_cal, "hs",
+                            until=date(2027, 1, 6))[1] == "snapshots"
+    assert count_trade_days([], None)[1] == "snapshots"
+    assert market_of("hk00001") == "hk" and market_of("sh600000") == "hs"
+    # 官方日历文件加载与多年度合并
+    import tempfile
+    from pathlib import Path as _P
+    with tempfile.TemporaryDirectory() as _td:
+        _cfg = _P(_td) / "config"
+        _cfg.mkdir(parents=True)
+        (_cfg / "trade-calendar-2026.json").write_text(
+            json.dumps({"hs": ["2026-12-31"], "hk": ["2026-12-31"]}), encoding="utf-8")
+        (_cfg / "trade-calendar-2027.json").write_text(
+            json.dumps({"hs": ["2027-01-04"]}), encoding="utf-8")
+        _loaded = load_trade_calendar(_P(_td))
+        assert _loaded["hs"] == {date(2026, 12, 31), date(2027, 1, 4)}
+        assert _loaded["hk"] == {date(2026, 12, 31)}
     print("recalc_buy_bands.py self-test OK")
 
 

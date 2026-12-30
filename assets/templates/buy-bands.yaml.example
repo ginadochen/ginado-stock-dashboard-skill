@@ -6,6 +6,13 @@ method:
   formula: "d = max(0, (anchor_percentile - 50) / 100) * safety_factor + base_margin"
   safety_factor: {{SAFETY_FACTOR}}
   base_margin: {{BASE_MARGIN}}
+  # 可选官方交易日历：在 config/ 放 trade-calendar-YYYY.json（hs 与 hk 两个 ISO 日期数组字段），
+  # recalc_buy_bands.py 按日历日期端点判断覆盖（覆盖不全退回本地收盘档计数并在报告中提示可能低估）。
+  # 可选对标市销率参考锚（未盈利或次新且历史分位失真、但有可信可比公司时由人工显式选择）：
+  # 标的条目写 anchor_type 为 relative_ps、confidence 为 reference，以及 relative_ps 参数块
+  # （target_arr_usd_yi 目标 ARR 亿美元、applied_ps_lower 与 applied_ps_upper 市销率倍数上下界、
+  # usd_hkd 汇率系数、shares_yi 总股本亿股），区间 = ARR × 市销率 × 汇率 ÷ 股本。
+  # 固定参考锚：不随股价平移、不走 52 周低点托底、不升级 standard，估值分位定期刷新必须跳过。
   steps:
     - 上沿 = 基准价 × (1 - d)，基准价不是现价
     - 下沿 = max(上沿 × 0.92, 52周低点)

@@ -81,11 +81,15 @@
 ```
 { source, as_of, currency, date,
   total_assets_cny, cash_cny, position_value_cny, day_pnl_cny,
+  cashflow_cny, unit_nav,
   benchmarks: { "<指数代码>": <收盘价> },
+  calc_detail,            // 自动模式下记录所用汇率与收盘价快照值
   method_note, first_written_at, updated_at }
 ```
 
 - 账户数值只从 `config/portfolio.yaml` 读，**不写进日志、不出现在推送正文**。
+- **默认自动模式**：`record_nav.py` 不传 `--total-assets` 时直接读当日收盘确认快照 `quotes.json` 与 `portfolio.yaml` 自算市值与总资产（`shares × 收盘价 × 币种汇率 + 现金`），拒绝用盘中/盘前快照写收盘净值；现金取 `account.cash_total_cny`（缺省回退 `account.available`），可用 `--cash-override` 传当日确认现金（不改底账）。显式传 `--total-assets` 的手工模式继续兼容。
+- **链式 TWR 单位净值（`unit_nav`）**：`--cashflow` 传当日净入金（入金为正、出金为负，默认 0），单位净值 = 上一单位净值 × `(总资产_t − 净入金_t) / 上日总资产`（链首 = 1.0，同日重跑幂等）。入金/出金不再扭曲收益曲线。`day_pnl_cny` 未显式指定时 = `总资产_t − 上日总资产 − 净入金_t`。
 - 不足 10 个交易日不画收益曲线。
 
 ### `earnings.json`
@@ -211,8 +215,8 @@
 }
 ```
 
-- `tier` 只有 A / B / C。A 以 `relate_stock` 命中 watchlist + peers 白名单为**唯一**判据；B 由本地字面匹配产生；C 是板块代码、聚合稿与语义检索补充。
-- `publish_time` 统一 Unix 秒，由构建脚本按 `window_hours` 过滤并格式化，避免时区与格式歧义。
+- `tier` 只有 A / B / C。A 以 `relate_stock` 命中 `watchlist` 白名单或 `industry-topics.yaml` 中 `ah_aliases` 显式登记的同发行人 A/H 代码为判据（`ah_aliases` 只许同一发行人双向登记，不做名称模糊匹配；`peers` 纯同业代码不冒充本股，多标的拼盘稿/只挂合作方代码的归 C）；B 由本地字面匹配产生；C 是板块代码、聚合稿与语义检索补充。
+- `publish_time` 统一 Unix 秒，由构建脚本按 `window_hours` 过滤并格式化，避免时区与格式歧义。**窗口 cutoff = 当前构建时间 − `window_hours`**，不锚定上次取数 `as_of`（否则取数停跑后旧闻永远落在窗口内）。快照整体超过 `window_hours` 未更新时，页面显示「行业新闻已 N 小时/天未更新」警示并把最后一批折叠留档（不放主列表、不写「本轮无命中」）；24 小时未更新但仍在窗口内时提示「新闻非最新批次」。
 - `excluded` 必须保留：它既是「过滤确实生效」的证据，也是排查误杀的入口。
 - 只存标题、来源、时间、链接与命中词，**不存正文**，避免版权与语境失真。
 
@@ -223,7 +227,29 @@
 | `standard` | 有一手估值分位/财务数据支撑 | 正常 |
 | `reference` | 参考级：用价格位置代理、平台测算值或数据缺口下的替代锚 | 必须附「参考级 / 低置信度、需人工确认」，不得表述为估值分位支持的买点 |
 
-`confidence` 写在 `config/buy-bands.yaml` 每个标的条目里。数据源恢复后按 `degradation.recovery` 补数重算，从 `reference` 升回 `standard`。
+`confidence` 写在 `config/buy-bands.yaml` 每个标的条目里。数据源恢复后按 `degradation.recovery` 补数重算，从 `reference` 升回 `standard`。**例外**：`anchor_type: relative_ps`（对标市销率参考锚）是主动选择的对标锚而非取数失败降级，`confidence` 固定为 `reference`，**不因分位恢复而升级 standard，估值分位刷新必须跳过它**。
+
+### `relative_ps` 对标市销率锚（可选，`buy-bands.yaml` 标的级字段）
+
+```yaml
+# 标的条目内：
+anchor_type: relative_ps
+confidence: reference
+anchor: 对标可比公司市销率（一句话写清可比对象与口径）
+band: [<下沿>, <上沿>]       # 由下面参数算出的每股价格（与股价同币种），审计按公式复算并比对这两项
+relative_ps:
+  target_arr_usd_yi: 28.5    # 目标年化收入 ARR（亿美元）
+  applied_ps_lower: 8.0      # 采用市销率下界（倍）
+  applied_ps_upper: 9.5      # 采用市销率上界（倍）
+  usd_hkd: 7.8403            # 汇率系数（ARR 为美元、股价为港元时即 USDHKD；其他币种组合需使乘积落到股价币种）
+  shares_yi: 4.87            # 总股本（亿股）
+anchor_detail:
+  caveat: 未审计 ARR、汇率与股本口径假设等风险说明（详情页会原样展示）
+```
+
+- 复算公式：`下沿 = ARR × applied_ps_lower × usd_hkd ÷ shares_yi`，上沿同理用 `applied_ps_upper`，四舍五入保留 2 位小数（`recalc_buy_bands.py` 对该锚按此公式核对 `band`，**不一致时 `--strict` 返回非零**）。
+- **不适用方案 C 的基准价规则**：不要求 `band_base_price` / `band_base_as_of` / `low_52w_at_anchor`，不走 `(1-d)×基准价` 与 52 周低点托底，也不随现价涨跌或交易日经过自动平移/换锚。
+- 若改用非美元 ARR，`usd_hkd` 字段填「从 ARR 币种折算到股价币种」的汇率即可（字段名保留仅为契约兼容，`lower_src` 报告里写作通用「汇率」）。
 
 ## 币种与代码
 
